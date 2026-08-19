@@ -1,0 +1,14 @@
+# Repository maintained by the professor
+/inf312-base-de-datos/
+
+# Local environment and editor files
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+
