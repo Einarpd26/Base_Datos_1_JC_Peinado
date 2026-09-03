@@ -1,0 +1,101 @@
+  // Proyecto Final INF-312 · Módulo 1 — Organización y Territorio
+  // Subconjunto de watts.dbml (fuente completa: fase1/watts.dbml)
+  // Tablas propias: sucursales, usuarios, zonas, rutas, supervisor_zonas
+  // auth.users aparece como tabla externa (gestionada por Supabase Auth), no es parte de este módulo.
+
+  Project watts_modulo1 {
+    database_type: 'PostgreSQL'
+    Note: 'Estructura organizacional (sucursales, usuarios y su rol) y territorial (zonas, rutas y su asignación a supervisores/fiscalizadores).'
+  }
+
+  Enum rol_usuario {
+    sistemas
+    gerencia_comercial
+    fiscalizador
+    supervisor
+    vendedor
+  }
+
+  Table sucursales {
+    id              bigint [pk, increment]
+    nombre_sucursal text [not null]
+    descripcion     text [not null]
+    created_at      timestamptz [default: `now()`]
+    updated_at      timestamptz [default: `now()`]
+
+    Note: 'Sucursales operativas (Santa Cruz, Interdepartamental). Cada una corre sobre una instancia independiente de Dual Point/ERP.'
+  }
+
+  Table usuarios {
+    id              uuid [pk]
+    nombre_completo text [not null]
+    rol             rol_usuario [not null]
+    sucursal_id     bigint
+    fecha_incorporacion date [not null]
+    fecha_baja      date
+    created_at      timestamptz [default: `now()`]
+    updated_at      timestamptz [default: `now()`]
+
+    Note: 'Usuarios internos del sistema (Sistemas, Gerencia Comercial, Fiscalizador, Supervisor, Vendedor).'
+  }
+
+  Table zonas {
+    id              bigint [pk, increment]
+    codigo_zona     text [not null]
+    zona            text [not null]
+    descripcion_zona text
+    canal_venta     text
+    id_sucursal     bigint
+    created_at      timestamptz [default: `now()`]
+    updated_at      timestamptz [default: `now()`]
+
+    indexes {
+      (codigo_zona, id_sucursal) [unique, name: 'unique_zona']
+    }
+
+    Note: 'Agrupador territorial administrativo. No tiene polígono geográfico propio.'
+  }
+
+  Table rutas {
+    id              bigint [pk, increment]
+    codigo_ruta     text [not null]
+    ruta            text [not null]
+    descripcion_ruta text
+    dias_ruta       text
+    localizacion    text
+    id_zona         bigint
+    created_at      timestamptz [default: `now()`]
+    updated_at      timestamptz [default: `now()`]
+
+    indexes {
+      (codigo_ruta, id_zona) [unique, name: 'unique_ruta']
+    }
+
+    Note: 'Polígono geográfico. Pertenece administrativamente a una única zona. Referenciada también por el Módulo 2 (planificacion_rutas) y el Módulo 3 (clientes).'
+  }
+
+  Table supervisor_zonas {
+    id            bigint [pk, increment]
+    id_supervisor uuid
+    id_zona       bigint
+    created_at    timestamptz [default: `now()`]
+
+    indexes {
+      (id_supervisor, id_zona) [unique, name: 'unique_supervisor_zona']
+    }
+
+    Note: 'Zonas bajo responsabilidad de un supervisor o fiscalizador.'
+  }
+
+  Table "auth.users" {
+    id uuid [pk]
+
+    Note: 'EXTERNA — gestionada por Supabase Auth, fuera del alcance académico. usuarios.id la referencia 1:1.'
+  }
+
+  Ref: usuarios.id - "auth.users".id [delete: cascade, update: no action]
+  Ref: usuarios.sucursal_id > sucursales.id [delete: no action, update: no action]
+  Ref: zonas.id_sucursal > sucursales.id [delete: no action, update: no action]
+  Ref: rutas.id_zona > zonas.id [delete: no action, update: no action]
+  Ref: supervisor_zonas.id_supervisor > usuarios.id [delete: cascade, update: no action]
+  Ref: supervisor_zonas.id_zona > zonas.id [delete: cascade, update: no action]
