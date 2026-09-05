@@ -28,6 +28,8 @@ Chief Executive Officer (CEO)
     ├── Recursos Humanos
     │   └── HR Manager
     │       └── HR Assistant
+    ├── Almacén                      [confirmado en entrevista — no estaba en el PDF]
+    ├── Limpieza                     [confirmado en entrevista — no estaba en el PDF]
     └── Comercial
         ├── Marketing
         │   └── Mkt. Manager
@@ -99,11 +101,27 @@ Comercial (regional)
 
 ## Pendientes para la entrevista / próximo levantamiento
 
-1. Organigrama del área de **Producción/Planta** (no está en el PDF actual).
-2. Confirmar si "Unidad Administrativa" es una unidad organizacional con jefe
-   propio o solo una etiqueta de agrupación visual.
+1. ~~Confirmar si "Unidad Administrativa" es una unidad organizacional real~~
+   — **Resuelto** (entrevista jefa de RRHH, bloque B): es real, es una de dos
+   unidades de la empresa. La otra es la **Unidad Operativa** (obreros,
+   fábrica, mantenimiento), todavía sin documentar — la empresa prioriza
+   primero ordenar administrativa y comercial.
+2. Organigrama de la **Unidad Operativa** cuando la empresa lo documente
+   (no existe todavía, ni siquiera en borrador).
 3. Confirmar si "Administrador Regional" depende administrativamente de RRHH
    (contrato, planilla) o es gestionado enteramente por Comercial.
 4. Detalle de procesos internos de RRHH (contratación, nómina, asistencia,
    licencias, evaluación, capacitación) — el organigrama solo da líneas de
    reporte, no procesos.
+
+## Requisito de diseño: estructura organizacional editable
+
+La empresa está en proceso de reestructuración y quiere usar el propio
+sistema para eso: **crear, mover y probar** departamentos/áreas/cargos hasta
+llegar a una estructura óptima, no solo consultar un organigrama fijo. Esto
+implica que `unidades_administrativas`, `departamentos`, `areas` y `cargos`
+deben ser tablas administrables por el usuario (CRUD real, no datos de
+referencia cargados una sola vez), y que probablemente convenga **historizar**
+los cambios de estructura en el tiempo (cuándo un área pasó de un
+departamento a otro, por ejemplo) para poder auditar el proceso de
+reorganización.
