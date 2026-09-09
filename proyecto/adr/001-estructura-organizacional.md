@@ -22,26 +22,58 @@ Durante el levantamiento de requisitos se identificaron tres realidades fundamen
 
 ---
 
-## 2. Decisión Arquitectónica
+## 2. Diagrama Arquitectónico Conceptual
 
-Se adopta un diseño arquitectónico basado en los siguientes pilares conceptuales:
+Para articular el dominio de RRHH, se define un modelo estructurado en cuatro macro-bloques independientes que convergen en la relación laboral:
 
-### A. Separación entre Identidad y Vínculo Laboral (*Persona* vs. *Asignación Laboral*)
+```text
+[CATÁLOGO DE CARGOS]           [ESTRUCTURA ORG. (Tipada)]           [COLABORADOR]
+   (Job Profile)                     (3FN Jerárquica)                  (Person)
+   • cargos                     unidades ──► departamentos ──► areas   • personas
+         │                                   │             │               │
+         │                                   │ (directo)   │ (opcional)    │
+         └───────────────────────────────────┼─────────────┼───────────────┘
+                                             ▼             ▼
+                               [ASIGNACIÓN LABORAL / CONTRATO]
+                                 (asignaciones_laborales)
+                                 • persona_id
+                                 • cargo_id
+                                 • departamento_id (obligatorio)
+                                 • area_id (opcional / nullable)
+                                 • sueldo_acordado
+                                 • vigencia (fecha_inicio, fecha_fin)
+```
+
+---
+
+## 3. Decisiones Arquitectónicas Fundamentales
+
+### A. Representación de la Estructura Organizacional: Tablas Tipadas vs. Árbol Unificado
+Se evaluaron dos patrones para modelar el bloque `[ESTRUCTURA ORG.]`:
+
+1. **Patrón de Árbol Jerárquico Unificado (Adjacency List):**  
+   Una sola entidad genérica `unidades_organizacionales` con autorreferencia (`parent_id`) y discriminador de nivel (`tipo: UNIDAD, DEPARTAMENTO, AREA`).  
+   * *Descarte:* Aunque ofrece máxima flexibilidad para anidar niveles arbitrarios, complica el control de integridad referencial pura (requiere validaciones complejas o CTE recursivas para asegurar que un área solo pertenezca a un departamento) y oscurece las clases conceptuales explícitas requeridas en la materia.
+2. **Patrón de Entidades Tipadas por Nivel (Seleccionado):**  
+   Entidades relacionales separadas: `unidades`, `departamentos` y `areas`.  
+   * *Justificación:* Cumple a cabalidad con la consigna académica de la materia de modelar formalmente la jerarquía de clases con sus atributos y multiplicidades específicas, garantizando integridad referencial estricta por definición de clave foránea.
+
+### B. Separación entre Identidad y Vínculo Laboral (*Persona* vs. *Asignación Laboral*)
 Se desacopla la entidad que representa los datos biológicos y civiles del colaborador (**Persona**) de la entidad que representa su relación contractual y posición en la empresa (**Asignación Laboral**).
 * Una persona puede tener múltiples asignaciones a lo largo del tiempo (historial de cargos, promociones, variaciones salariales y cambios de departamento).
 * Cada asignación posee un ciclo de vida con vigencia temporal explícita (`fecha_inicio`, `fecha_fin`) y estado operativo (`activo`, `inactivo`, `en_vacaciones`, etc.).
 
-### B. Normalización Estricta entre Unidad y Departamento
+### C. Normalización Estricta entre Unidad y Departamento
 La relación entre **Departamento** y **Unidad** se mantiene en Tercera Forma Normal (3FN) estricta:
 * Todo departamento pertenece de forma unívoca y obligatoria a una única unidad organizacional.
 * No existe variación de profundidad ni multiplicidad en este nivel.
 
-### C. Desnormalización Intencionada en la Asignación Laboral
+### D. Desnormalización Intencionada en la Asignación Laboral
 En la entidad **Asignación Laboral** se decide almacenar explícitamente tanto la referencia al **Departamento** como la referencia al **Área** (esta última con cardinalidad opcional / anulable):
 * Si un colaborador desempeña funciones en un departamento estructurado con áreas (ej. *Ventas* dentro de *Comercial*), la asignación registra tanto el departamento como el área correspondiente.
 * Si el colaborador desempeña un cargo que depende directamente de la jefatura departamental (ej. *Contador General*, *Asistente Legal*), la asignación registra el departamento y deja el área como nula.
 
-### D. Desacoplamiento entre Puesto Funcional y Ubicación Organizacional (*Job Profile* vs. *Placement*)
+### E. Desacoplamiento entre Puesto Funcional y Ubicación Organizacional (*Job Profile* vs. *Placement*)
 Siguiendo los estándares de la industria del software de Recursos Humanos (HCM/HRIS como Workday, SAP SuccessFactors y Odoo HR), se adopta el patrón de **Cargo como Catálogo Genérico de Puestos**:
 * **La entidad `cargos` define el rol funcional abstracto:** Especifica qué hace el puesto, su nivel jerárquico (*Directivo*, *Mando Medio*, *Operativo*), bandas salariales de referencia (`salario_minimo`, `salario_maximo`) y tipo de jornada base. El cargo es independiente de la ubicación departamental.
 * **La entidad `asignaciones_laborales` contextualiza la posición:** Es la asignación quien sitúa a la persona y su cargo dentro de un departamento/área específico y le asigna el salario contractual acordado.
@@ -50,7 +82,7 @@ Siguiendo los estándares de la industria del software de Recursos Humanos (HCM/
 
 ---
 
-## 3. Justificación Teórica y Análisis de Formas Normales (3FN)
+## 4. Justificación Teórica y Análisis de Formas Normales (3FN)
 
 ### Análisis de la Dependencia Funcional
 En un modelo estrictamente normalizado a nivel de entidad de catálogo, se tiene:
@@ -72,7 +104,7 @@ $$\text{ID\_Asignación} \longrightarrow \text{Área} \longrightarrow \text{Depa
 
 ---
 
-## 4. Garantía de Consistencia e Integridad (Mitigación del Riesgo)
+## 5. Garantía de Consistencia e Integridad (Mitigación del Riesgo)
 
 Toda desnormalización introduce el riesgo potencial de anomalías de inconsistencia (por ejemplo, asignar a una persona el *Departamento Legal* pero asociarle el *Área de Marketing*).
 
@@ -82,7 +114,7 @@ Para mitigar este riesgo de forma conceptual y agnóstica al motor:
 
 ---
 
-## 5. Patrones de Diseño Complementarios Adoptados
+## 6. Patrones de Diseño Complementarios Adoptados
 
 1. **Atributo Calculado Persistido para Identidad:**  
    Se adopta la persistencia del nombre completo unificado derivado de los atributos atómicos de nombre y apellidos. Esto optimiza operaciones intensivas de búsqueda textual, ordenamiento alfabético y generación de reportes, delegando la consistencia al gestor de datos.
@@ -91,7 +123,7 @@ Para mitigar este riesgo de forma conceptual y agnóstica al motor:
 
 ---
 
-## 6. Consecuencias del Diseño
+## 7. Consecuencias del Diseño
 
 ### Ventajas (Pros):
 * Refleja con fidelidad el organigrama real de Caramelos Watts sin forzar abstracciones artificiales.
