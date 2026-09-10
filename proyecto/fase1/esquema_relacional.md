@@ -50,11 +50,22 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    `)`  
    *Restricción de unicidad compuesta:* `{AK(departamento_id, nombre)}`
 
+4. **SUCURSALES**  
+   `SUCURSALES(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`ciudad,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`direccion [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`activo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+   `)`  
+   *Restricción de unicidad compuesta:* `{AK(ciudad, nombre)}`
+
 ---
 
 ### Bloque: Catálogo de Puestos (*Job Profile*)
 
-4. **TIPOS_CARGO**  
+5. **TIPOS_CARGO**  
    `TIPOS_CARGO(`  
    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`nombre {AK},`  
@@ -63,7 +74,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
    `)`
 
-5. **CARGOS**  
+6. **CARGOS**  
    `CARGOS(`  
    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_cargo_id {FK → TIPOS_CARGO.id},`  
@@ -78,7 +89,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 
 ### Bloque: Identidad y Expediente Personal (*Person*)
 
-6. **PERSONAS**  
+7. **PERSONAS**  
    `PERSONAS(`  
    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`usuario_id [NULL] {AK},`  
@@ -106,7 +117,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    `)`  
    *Restricción de unicidad compuesta:* `{AK(ci, ci_complemento)}`
 
-7. **PERSONAS_DOCUMENTOS**  
+8. **PERSONAS_DOCUMENTOS**  
    `PERSONAS_DOCUMENTOS(`  
    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`persona_id {FK → PERSONAS.id},`  
@@ -121,11 +132,12 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 
 ### Bloque: Gestión e Historial Laboral (*Placement*)
 
-8. **ASIGNACIONES_LABORALES**  
+9. **ASIGNACIONES_LABORALES**  
    `ASIGNACIONES_LABORALES(`  
    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`persona_id {FK → PERSONAS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`cargo_id {FK → CARGOS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`sucursal_id {FK → SUCURSALES.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`departamento_id {FK → DEPARTAMENTOS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`area_id [NULL] {FK → AREAS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_relacion,`  
@@ -147,5 +159,6 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 * `PERSONAS_DOCUMENTOS.persona_id` $\rightarrow$ `ON DELETE CASCADE` (si se elimina el colaborador, se depuran sus documentos).
 * `ASIGNACIONES_LABORALES.persona_id` $\rightarrow$ `ON DELETE CASCADE`.
 * `ASIGNACIONES_LABORALES.cargo_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar un cargo que ya fue ejercido por alguien).
+* `ASIGNACIONES_LABORALES.sucursal_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar una sede física asignada a contratos).
 * `ASIGNACIONES_LABORALES.departamento_id` $\rightarrow$ `ON DELETE RESTRICT`.
 * `ASIGNACIONES_LABORALES.area_id` $\rightarrow$ `ON DELETE SET NULL`.

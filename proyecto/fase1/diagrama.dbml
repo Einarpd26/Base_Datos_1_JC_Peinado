@@ -91,6 +91,21 @@ Table areas {
   Note: 'Nivel 3 opcional de la jerarquía. Algunos departamentos no tienen áreas intermedias.'
 }
 
+Table sucursales {
+  id bigserial [pk]
+  nombre varchar(100) [not null, note: 'Ej. Oficina Administrativa Central, Planta Industrial 6to Anillo, Regional La Paz']
+  ciudad varchar(50) [not null, note: 'Santa Cruz, Cochabamba, La Paz, El Alto, Sucre, Tarija, etc.']
+  direccion text
+  activo boolean [not null, default: true]
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (ciudad, nombre) [unique]
+  }
+
+  Note: 'Centros de trabajo y sedes operativas de la empresa a nivel nacional.'
+}
+
 // ------------------------------------------------------------
 // 2. CATÁLOGO DE PUESTOS (Job Profile abstracto)
 // ------------------------------------------------------------
@@ -180,11 +195,12 @@ Table asignaciones_laborales {
   id bigserial [pk]
   persona_id bigint [not null, ref: > personas.id, note: 'Colaborador asignado']
   cargo_id bigint [not null, ref: > cargos.id, note: 'Cargo funcional que desempeña']
+  sucursal_id bigint [not null, ref: > sucursales.id, note: 'Sede o centro físico de trabajo asignado']
   departamento_id bigint [not null, ref: > departamentos.id, note: 'Obligatorio: departamento de pertenencia según ADR-001']
   area_id bigint [null, ref: > areas.id, note: 'Opcional: nulo cuando depende directo de jefatura departamental']
   tipo_relacion tipo_relacion_enum [not null, default: 'dependiente']
   sueldo_acordado decimal(12,2) [not null, note: 'Salario contractual pactado para esta asignación']
-  fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sueldo']
+  fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sueldo/sede']
   fecha_fin date [null, note: 'Nulo si es la asignación vigente actualmente']
   estado estado_asignacion_enum [not null, default: 'activo']
   created_at timestamptz [not null, default: `now()`]
@@ -192,13 +208,14 @@ Table asignaciones_laborales {
 
   indexes {
     persona_id
+    sucursal_id
     estado
     (persona_id, fecha_fin) [note: 'Optimiza la búsqueda de la asignación laboral activa']
   }
 
   Note: '''
     Entidad histórica central según ADR-001:
-    - Registra ascensos, traslados departamentales y aumentos salariales.
+    - Registra ascensos, traslados departamentales, cambios de sede física y aumentos salariales.
     - La consistencia entre area_id y departamento_id se valida mediante trigger de integridad.
   '''
 }
@@ -211,6 +228,7 @@ TableGroup Estructura_Organizacional {
   unidades_administrativas
   departamentos
   areas
+  sucursales
 }
 
 TableGroup Catalogo_Puestos {
