@@ -1,0 +1,228 @@
+// ============================================================
+// Proyecto Final: INF-312 Base de Datos I (UAGRM)
+// Caso de Estudio: Recursos Humanos — Caramelos Watts Casal S.R.L.
+// Fuente de Diseño: ADR-001 (Modelado Organizacional y Desnormalización)
+// Herramienta compatible: https://dbdiagram.io/
+// Claves: Autoincrementales numéricas (bigserial / bigint)
+// ============================================================
+
+Project rrhh_caramelos_watts {
+  database_type: 'PostgreSQL'
+  Note: '''
+    # Sistema de Gestión de Recursos Humanos — Caramelos Watts
+    Modelo de datos para Fase 1 según ADR-001:
+    - Claves primarias autoincrementales (bigserial) y foráneas (bigint)
+    - Jerarquía tipada: Unidades -> Departamentos -> Áreas
+    - Desacoplamiento: Persona (Civil) vs Cargo (Perfil) vs Asignación Laboral (Placement/Historial)
+    - Desnormalización intencionada justificada de area_id y departamento_id en asignaciones_laborales
+  '''
+}
+
+// ------------------------------------------------------------
+// ENUMS DE DOMINIO
+// ------------------------------------------------------------
+
+enum genero_enum {
+  M
+  F
+  otro
+}
+
+enum tipo_cuenta_enum {
+  ahorro
+  corriente
+}
+
+enum tipo_relacion_enum {
+  dependiente
+  freelance
+  contrato_servicio
+  pasantia
+}
+
+enum estado_asignacion_enum {
+  activo
+  inactivo
+}
+
+enum tipo_documento_enum {
+  cv
+  contrato
+  otro
+}
+
+// ------------------------------------------------------------
+// 1. ESTRUCTURA ORGANIZACIONAL (Jerarquía Tipada en 3FN)
+// ------------------------------------------------------------
+
+Table unidades_administrativas {
+  id bigserial [pk]
+  nombre varchar(100) [not null, unique, note: 'Ej. Unidad Administrativa, Unidad Operativa']
+  descripcion text
+  activo boolean [not null, default: true]
+  created_at timestamptz [default: `now()`]
+
+  Note: 'Nivel 1 de la jerarquía: divide las macro-unidades de la empresa.'
+}
+
+Table departamentos {
+  id bigserial [pk]
+  unidad_administrativa_id bigint [not null, ref: > unidades_administrativas.id, note: '3FN estricta: todo departamento pertenece a una unidad']
+  nombre varchar(100) [not null, unique, note: 'Ej. Comercial, Contabilidad, Legal, Recursos Humanos']
+  descripcion text
+  activo boolean [not null, default: true]
+  created_at timestamptz [default: `now()`]
+
+  Note: 'Nivel 2 de la jerarquía: divisiones funcionales de la empresa.'
+}
+
+Table areas {
+  id bigserial [pk]
+  departamento_id bigint [not null, ref: > departamentos.id, note: 'Todo área pertenece obligatoriamente a un departamento']
+  nombre varchar(100) [not null, note: 'Ej. Marketing, Ventas, E-Commerce']
+  descripcion text
+  activo boolean [not null, default: true]
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (departamento_id, nombre) [unique]
+  }
+
+  Note: 'Nivel 3 opcional de la jerarquía. Algunos departamentos no tienen áreas intermedias.'
+}
+
+// ------------------------------------------------------------
+// 2. CATÁLOGO DE PUESTOS (Job Profile abstracto)
+// ------------------------------------------------------------
+
+Table tipos_cargo {
+  id bigserial [pk]
+  nombre varchar(100) [not null, unique, note: 'Ej. Administrativo, Comercial/Ventas, Operativo']
+  descripcion text
+  activo boolean [not null, default: true]
+  created_at timestamptz [default: `now()`]
+
+  Note: 'Clasificación funcional macro para los cargos.'
+}
+
+Table cargos {
+  id bigserial [pk]
+  tipo_cargo_id bigint [not null, ref: > tipos_cargo.id]
+  nombre varchar(100) [not null, note: 'Perfil funcional: Contador, Auxiliar, Vendedor, HR Manager']
+  descripcion text
+  activo boolean [not null, default: true]
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (tipo_cargo_id, nombre) [unique]
+  }
+
+  Note: 'Catálogo de puestos desacoplado de la estructura departamental (según ADR-001).'
+}
+
+// ------------------------------------------------------------
+// 3. IDENTIDAD Y LEGAJO PERSONAL (Person)
+// ------------------------------------------------------------
+
+Table personas {
+  id bigserial [pk]
+  usuario_id bigint [unique, null, note: 'Vínculo opcional con usuario del sistema']
+  primer_nombre varchar(50) [not null]
+  segundo_nombre varchar(50)
+  apellido_paterno varchar(50) [not null]
+  apellido_materno varchar(50)
+  ci varchar(20) [not null, note: 'Cédula de Identidad boliviana']
+  ci_complemento varchar(10) [null, note: 'Complemento de duplicidad CI (ej. 1A)']
+  fecha_nacimiento date
+  genero genero_enum
+  nombre_completo varchar(255) [note: 'Atributo calculado persistido (GENERATED STORED)']
+  celular varchar(20)
+  celular_alternativo varchar(20)
+  email_personal varchar(100)
+  direccion text
+  banco varchar(50)
+  nro_cuenta varchar(50)
+  tipo_cuenta tipo_cuenta_enum
+  emergencia_nombre varchar(100)
+  emergencia_celular varchar(20)
+  emergencia_parentesco varchar(50)
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+
+  indexes {
+    (ci, ci_complemento) [unique, note: 'Garantiza unicidad de CI con o sin complemento']
+  }
+
+  Note: 'Datos biológicos, civiles y de contacto de la persona física (desacoplada de lo laboral).'
+}
+
+Table personas_documentos {
+  id bigserial [pk]
+  persona_id bigint [not null, ref: > personas.id]
+  tipo tipo_documento_enum [not null]
+  nombre_archivo varchar(255) [not null]
+  storage_path text [not null]
+  url text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (persona_id, created_at)
+  }
+
+  Note: 'Expediente digital de respaldos (CV, títulos, contratos firmados).'
+}
+
+// ------------------------------------------------------------
+// 4. HISTORIAL Y ASIGNACIÓN LABORAL (Placement / Contrato)
+// ------------------------------------------------------------
+
+Table asignaciones_laborales {
+  id bigserial [pk]
+  persona_id bigint [not null, ref: > personas.id, note: 'Colaborador asignado']
+  cargo_id bigint [not null, ref: > cargos.id, note: 'Cargo funcional que desempeña']
+  departamento_id bigint [not null, ref: > departamentos.id, note: 'Obligatorio: departamento de pertenencia según ADR-001']
+  area_id bigint [null, ref: > areas.id, note: 'Opcional: nulo cuando depende directo de jefatura departamental']
+  tipo_relacion tipo_relacion_enum [not null, default: 'dependiente']
+  sueldo_acordado decimal(12,2) [not null, note: 'Salario contractual pactado para esta asignación']
+  fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sueldo']
+  fecha_fin date [null, note: 'Nulo si es la asignación vigente actualmente']
+  estado estado_asignacion_enum [not null, default: 'activo']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    persona_id
+    estado
+    (persona_id, fecha_fin) [note: 'Optimiza la búsqueda de la asignación laboral activa']
+  }
+
+  Note: '''
+    Entidad histórica central según ADR-001:
+    - Registra ascensos, traslados departamentales y aumentos salariales.
+    - La consistencia entre area_id y departamento_id se valida mediante trigger de integridad.
+  '''
+}
+
+// ------------------------------------------------------------
+// GRUPOS VISUALES PARA DBDATAGRAM.IO
+// ------------------------------------------------------------
+
+TableGroup Estructura_Organizacional {
+  unidades_administrativas
+  departamentos
+  areas
+}
+
+TableGroup Catalogo_Puestos {
+  tipos_cargo
+  cargos
+}
+
+TableGroup Expediente_Colaborador {
+  personas
+  personas_documentos
+}
+
+TableGroup Gestion_Laboral {
+  asignaciones_laborales
+}

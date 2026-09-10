@@ -1,0 +1,185 @@
+{
+  "version": "3.0.0",
+  "darkMode": true,
+  "gridEnabling": false,
+  "currentViewName": null,
+  "defaultView": {
+    "detailLevel": "All",
+    "relationshipMode": "All",
+    "tablePositions": [
+      {
+        "name": "unidades_administrativas",
+        "schemaName": "public",
+        "x": -0.1625339918858799,
+        "y": -31.785122370789026
+      },
+      {
+        "name": "departamentos",
+        "schemaName": "public",
+        "x": 362.0538708915916,
+        "y": -130.22666925576175
+      },
+      {
+        "name": "areas",
+        "schemaName": "public",
+        "x": 785.4752187538452,
+        "y": -1.163868269923313
+      },
+      {
+        "name": "tipos_cargo",
+        "schemaName": "public",
+        "x": -3.5056263389683693,
+        "y": 213.0250448839985
+      },
+      {
+        "name": "cargos",
+        "schemaName": "public",
+        "x": 391.00241891386463,
+        "y": 161.76605419720443
+      },
+      {
+        "name": "personas",
+        "schemaName": "public",
+        "x": 14.385480975225931,
+        "y": 467.7234117105799
+      },
+      {
+        "name": "personas_documentos",
+        "schemaName": "public",
+        "x": 371.38279000761463,
+        "y": 590.4379994282286
+      },
+      {
+        "name": "asignaciones_laborales",
+        "schemaName": "public",
+        "x": 752.8169824709107,
+        "y": 339.46359707523254
+      }
+    ],
+    "tableGroupCollapseStates": [],
+    "stickyNoteLayouts": [],
+    "referencePaths": [
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "unidades_administrativas",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "unidad_administrativa_id"
+        ],
+        "secondTableName": "departamentos",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "departamentos",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "departamento_id"
+        ],
+        "secondTableName": "areas",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "tipos_cargo",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "tipo_cargo_id"
+        ],
+        "secondTableName": "cargos",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "personas",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "persona_id"
+        ],
+        "secondTableName": "personas_documentos",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "personas",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "persona_id"
+        ],
+        "secondTableName": "asignaciones_laborales",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "cargos",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "cargo_id"
+        ],
+        "secondTableName": "asignaciones_laborales",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "departamentos",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "departamento_id"
+        ],
+        "secondTableName": "asignaciones_laborales",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "areas",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "area_id"
+        ],
+        "secondTableName": "asignaciones_laborales",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      }
+    ]
+  },
+  "views": {}
+}
