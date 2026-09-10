@@ -1,10 +1,151 @@
-# Esquema relacional — RRHH Caramelos Watts
+# Esquema Relacional — RRHH Caramelos Watts
 
-_(Pendiente — mapeo objeto-relacional a partir del diagrama de clases, una vez
-cerrado el levantamiento de requisitos)_
+El **esquema relacional** es la representación lógica formal de la base de datos basada en la teoría del modelo relacional de E. F. Codd. Traduce las clases y asociaciones conceptuales a un conjunto de **relaciones (tablas)**, sus **atributos (columnas)** y las **restricciones de integridad** (claves primarias, foráneas y de unicidad).
 
-Notación por tabla:
+---
 
+## Notación estándar utilizada
+
+```text
+NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_DESTINO.clave}, ...)
 ```
-TABLA(atributo1 {PK}, atributo2, atributo3 {FK→OTRA_TABLA}, ...)
-```
+* `{PK}`: Clave Primaria (*Primary Key*) — garantiza la integridad de entidad.
+* `{FK → ...}`: Clave Foránea (*Foreign Key*) — garantiza la integridad referencial.
+* `{AK}`: Clave Alternativa / Única (*Alternate / Unique Key*).
+* `[NULL]`: Atributo anulable / opcional.
+
+---
+
+## 1. Definición Formal de Relaciones
+
+### Bloque: Estructura Organizacional
+
+1. **UNIDADES_ADMINISTRATIVAS**  
+   `UNIDADES_ADMINISTRATIVAS(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre {AK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`descripcion [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`activo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+   `)`
+
+2. **DEPARTAMENTOS**  
+   `DEPARTAMENTOS(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`unidad_administrativa_id {FK → UNIDADES_ADMINISTRATIVAS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre {AK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`descripcion [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`activo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+   `)`
+
+3. **AREAS**  
+   `AREAS(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`departamento_id {FK → DEPARTAMENTOS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`descripcion [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`activo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+   `)`  
+   *Restricción de unicidad compuesta:* `{AK(departamento_id, nombre)}`
+
+---
+
+### Bloque: Catálogo de Puestos (*Job Profile*)
+
+4. **TIPOS_CARGO**  
+   `TIPOS_CARGO(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre {AK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`descripcion [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`activo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+   `)`
+
+5. **CARGOS**  
+   `CARGOS(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`tipo_cargo_id {FK → TIPOS_CARGO.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`descripcion [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`activo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+   `)`  
+   *Restricción de unicidad compuesta:* `{AK(tipo_cargo_id, nombre)}`
+
+---
+
+### Bloque: Identidad y Expediente Personal (*Person*)
+
+6. **PERSONAS**  
+   `PERSONAS(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`usuario_id [NULL] {AK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`primer_nombre,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`segundo_nombre [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`apellido_paterno,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`apellido_materno [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`ci,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`ci_complemento [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`fecha_nacimiento [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`genero [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre_completo [DERIVADO],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`celular [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`celular_alternativo [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`email_personal [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`direccion [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`banco [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nro_cuenta [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`tipo_cuenta [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`emergencia_nombre [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`emergencia_celular [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`emergencia_parentesco [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
+   `)`  
+   *Restricción de unicidad compuesta:* `{AK(ci, ci_complemento)}`
+
+7. **PERSONAS_DOCUMENTOS**  
+   `PERSONAS_DOCUMENTOS(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`persona_id {FK → PERSONAS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`tipo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre_archivo,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`storage_path,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`url,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+   `)`
+
+---
+
+### Bloque: Gestión e Historial Laboral (*Placement*)
+
+8. **ASIGNACIONES_LABORALES**  
+   `ASIGNACIONES_LABORALES(`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`persona_id {FK → PERSONAS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`cargo_id {FK → CARGOS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`departamento_id {FK → DEPARTAMENTOS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`area_id [NULL] {FK → AREAS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`tipo_relacion,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`sueldo_acordado,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`fecha_inicio,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`fecha_fin [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`estado,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
+   `)`
+
+---
+
+## 2. Restricciones de Integridad Referencial (Políticas de Eliminación)
+
+* `DEPARTAMENTOS.unidad_administrativa_id` $\rightarrow$ `ON DELETE RESTRICT` (no se puede borrar una unidad con departamentos activos).
+* `AREAS.departamento_id` $\rightarrow$ `ON DELETE CASCADE` (si se elimina un departamento, se eliminan sus áreas).
+* `CARGOS.tipo_cargo_id` $\rightarrow$ `ON DELETE RESTRICT`.
+* `PERSONAS_DOCUMENTOS.persona_id` $\rightarrow$ `ON DELETE CASCADE` (si se elimina el colaborador, se depuran sus documentos).
+* `ASIGNACIONES_LABORALES.persona_id` $\rightarrow$ `ON DELETE CASCADE`.
+* `ASIGNACIONES_LABORALES.cargo_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar un cargo que ya fue ejercido por alguien).
+* `ASIGNACIONES_LABORALES.departamento_id` $\rightarrow$ `ON DELETE RESTRICT`.
+* `ASIGNACIONES_LABORALES.area_id` $\rightarrow$ `ON DELETE SET NULL`.
