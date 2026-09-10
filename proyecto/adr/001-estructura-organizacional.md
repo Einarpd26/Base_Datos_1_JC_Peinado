@@ -120,6 +120,15 @@ Para mitigar este riesgo de forma conceptual y agnóstica al motor:
    Se adopta la persistencia del nombre completo unificado derivado de los atributos atómicos de nombre y apellidos. Esto optimiza operaciones intensivas de búsqueda textual, ordenamiento alfabético y generación de reportes, delegando la consistencia al gestor de datos.
 2. **Aplanamiento de Entidades Secundarias en la Ficha del Empleado:**  
    Para mantener el alcance del proyecto focalizado en el núcleo de Recursos Humanos (organización, asistencia, contratos y nómina), los datos complementarios de contacto de emergencia y datos bancarios se modelan como atributos directos de la ficha personal bajo cardinalidad simplificada (1:1), evitando la proliferación excesiva de tablas auxiliares sin impacto analítico en las consultas requeridas de la materia.
+3. **Estandarización y Cumplimiento Normativo de Identidad (RN-PER-01 / OVT / SIN):**  
+   Para dar soporte formal tanto a colaboradores bolivianos como a extranjeros (directorio, consultores o residentes con visa laboral) y cumplir las normativas laborales del Ministerio de Trabajo (OVT) e Impuestos Nacionales (SIN Formulario 608):
+   * Se desacopla el identificador nacional mediante `tipo_documento_identidad` (`ci`, `carnet_extranjeria`, `pasaporte`).
+   * Se renombra el identificador a `nro_documento varchar(20)` para dar cabida a formatos alfanuméricos de pasaportes y documentos extranjeros.
+   * Se conserva `ci_complemento varchar(10)` (nullable) exclusivo para desempates del SEGIP en Bolivia.
+   * Se incorpora `ci_expedicion` parametrizado con los 9 departamentos de Bolivia (`SC`, `LP`, `CB`, `OR`, `PT`, `TJ`, `CH`, `BE`, `PD`) y el código oficial `EXT` (*Extranjero*).
+   * Se agrega `nacionalidad varchar(50)` con valor por defecto `'boliviana'`.
+   * La clave alternativa de unicidad se refuerza a nivel compuesto:
+     $$\text{UNIQUE NULLS NOT DISTINCT (tipo\_documento\_identidad, nro\_documento, ci\_complemento)}$$
 
 ---
 

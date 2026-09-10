@@ -23,6 +23,25 @@ Project rrhh_caramelos_watts {
 // ENUMS DE DOMINIO
 // ------------------------------------------------------------
 
+enum tipo_documento_identidad_enum {
+  ci
+  carnet_extranjeria
+  pasaporte
+}
+
+enum ci_expedicion_enum {
+  SC
+  LP
+  CB
+  OR
+  PT
+  TJ
+  CH
+  BE
+  PD
+  EXT
+}
+
 enum genero_enum {
   M
   F
@@ -166,8 +185,11 @@ Table personas {
   segundo_nombre varchar(50)
   apellido_paterno varchar(50) [not null]
   apellido_materno varchar(50)
-  ci varchar(20) [not null, note: 'Cédula de Identidad boliviana']
-  ci_complemento varchar(10) [null, note: 'Complemento de duplicidad CI (ej. 1A)']
+  tipo_documento_identidad tipo_documento_identidad_enum [not null, default: 'ci', note: 'ci, carnet_extranjeria, pasaporte']
+  nro_documento varchar(20) [not null, note: 'Número de documento de identidad oficial']
+  ci_complemento varchar(10) [null, note: 'Complemento alfanumérico SEGIP (ej. 1A)']
+  ci_expedicion ci_expedicion_enum [not null, default: 'SC', note: 'Departamento emisor (SC, LP, CB, etc.) o EXT para extranjeros']
+  nacionalidad varchar(50) [not null, default: 'boliviana', note: 'País de origen del colaborador']
   fecha_nacimiento date
   genero genero_enum
   nombre_completo varchar(255) [note: 'Atributo calculado persistido (GENERATED STORED)']
@@ -185,7 +207,7 @@ Table personas {
   updated_at timestamptz [default: `now()`]
 
   indexes {
-    (ci, ci_complemento) [unique, note: 'Garantiza unicidad de CI con o sin complemento']
+    (tipo_documento_identidad, nro_documento, ci_complemento) [unique, note: 'Garantiza unicidad de documento por tipo']
   }
 
   Note: 'Datos biológicos, civiles y de contacto de la persona física (desacoplada de lo laboral).'

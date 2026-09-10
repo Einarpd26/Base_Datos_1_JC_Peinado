@@ -96,8 +96,11 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`segundo_nombre [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`apellido_paterno,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`apellido_materno [NULL],`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`ci,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`tipo_documento_identidad,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nro_documento,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`ci_complemento [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`ci_expedicion,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nacionalidad,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_nacimiento [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`genero [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`nombre_completo [DERIVADO],`  
@@ -114,7 +117,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
    `)`  
-   *Restricción de unicidad compuesta:* `{AK(ci, ci_complemento)}`
+   *Restricción de unicidad compuesta:* `{AK(tipo_documento_identidad, nro_documento, ci_complemento)}`
 
 8. **PERSONAS_DOCUMENTOS**  
    `PERSONAS_DOCUMENTOS(`  

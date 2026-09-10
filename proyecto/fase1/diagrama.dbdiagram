@@ -40,20 +40,20 @@
       {
         "name": "personas",
         "schemaName": "public",
-        "x": 373.77447904932285,
-        "y": 363.7729865486663
+        "x": 290.94067739912293,
+        "y": 357.8648723516363
       },
       {
         "name": "personas_documentos",
         "schemaName": "public",
-        "x": 778.1994476518657,
-        "y": 637.6881926836439
+        "x": 856.974303612265,
+        "y": 639.657564082654
       },
       {
         "name": "asignaciones_laborales",
         "schemaName": "public",
-        "x": 768.9474519008122,
-        "y": 95.19072001756743
+        "x": 806.3655084820018,
+        "y": 101.09883421459739
       },
       {
         "name": "sucursales",
@@ -64,7 +64,7 @@
       {
         "name": "compensaciones",
         "schemaName": "public",
-        "x": 1214.6032966574937,
+        "x": 1273.6844386277933,
         "y": 7.2744651177526976
       }
     ],
@@ -202,6 +202,21 @@
           "sucursal_id"
         ],
         "secondTableName": "asignaciones_laborales",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "asignaciones_laborales",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "asignacion_laboral_id"
+        ],
+        "secondTableName": "compensaciones",
         "secondSchemaName": "public",
         "secondRelation": "*",
         "checkPoints": []
