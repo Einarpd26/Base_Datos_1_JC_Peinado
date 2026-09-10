@@ -140,6 +140,8 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`departamento_id {FK → DEPARTAMENTOS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`area_id [NULL] {FK → AREAS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_relacion,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`tipo_jornada,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`modalidad_trabajo,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`frecuencia_pago,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_inicio,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_fin [NULL],`  

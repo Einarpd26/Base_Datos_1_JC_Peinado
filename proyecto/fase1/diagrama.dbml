@@ -57,6 +57,18 @@ enum tipo_pago_enum {
   mixto
 }
 
+enum tipo_jornada_enum {
+  tiempo_completo
+  medio_tiempo
+  por_horas
+}
+
+enum modalidad_trabajo_enum {
+  presencial
+  remoto
+  hibrido
+}
+
 enum tipo_documento_enum {
   cv
   contrato
@@ -207,6 +219,8 @@ Table asignaciones_laborales {
   departamento_id bigint [not null, ref: > departamentos.id, note: 'Obligatorio: departamento de pertenencia según ADR-001']
   area_id bigint [null, ref: > areas.id, note: 'Opcional: nulo cuando depende directo de jefatura departamental']
   tipo_relacion tipo_relacion_enum [not null, default: 'dependiente']
+  tipo_jornada tipo_jornada_enum [not null, default: 'tiempo_completo', note: 'Carga horaria: tiempo_completo (40-48h/sem), medio_tiempo (20-24h/sem), por_horas']
+  modalidad_trabajo modalidad_trabajo_enum [not null, default: 'presencial', note: 'Presencialidad: presencial, remoto, hibrido']
   frecuencia_pago frecuencia_pago_enum [not null, default: 'mensual', note: 'Periodicidad de liquidación (Pay Group: mensual fijos vs quincenal comisionistas)']
   fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sede']
   fecha_fin date [null, note: 'Nulo si es la asignación vigente actualmente']

@@ -1,17 +1,17 @@
-# ADR-002: Desacoplamiento de Compensaciones Salariales y Modelado de Sucursales Físicas
+# ADR-002: Desacoplamiento de Compensaciones Salariales, Modelado de Sucursales y Modalidades Contractuales
 
 * **Estado:** Aceptado
 * **Fecha:** 2026-09-10
 * **Dominio:** Recursos Humanos y Organización — Fábrica de Caramelos Watts Casal S.R.L.
 * **Contexto Académico:** INF-312 Base de Datos I (UAGRM)
 * **Autor:** Einar Padilla Delgadillo
-* **Actualiza y Extiende:** Modifica la modelación del salario pactado en [ADR-001](001-estructura-organizacional.md), extrayendo `sueldo_acordado` de la entidad de asignación hacia una estructura histórica desacoplada.
+* **Actualiza y Extiende:** Modifica la modelación del salario pactado en [ADR-001](001-estructura-organizacional.md), extrayendo `sueldo_acordado` hacia la entidad histórica desacoplada `compensaciones` y completando las dimensiones operativas de sede, jornada y presencialidad en `asignaciones_laborales`.
 
 ---
 
 ## 1. Contexto del Negocio y Problema
 
-En el diseño fundacional plasmado en el [ADR-001](001-estructura-organizacional.md), se integró el atributo `sueldo_acordado` directamente en la entidad `asignaciones_laborales`. No obstante, el análisis de la dinámica laboral en Caramelos Watts y la planificación de módulos futuros revelaron dos limitaciones críticas:
+En el diseño fundacional plasmado en el [ADR-001](001-estructura-organizacional.md), se integró el atributo `sueldo_acordado` directamente en la entidad `asignaciones_laborales`. No obstante, el análisis de la dinámica laboral en Caramelos Watts y la planificación de módulos futuros revelaron tres limitaciones críticas:
 
 1. **Volatilidad Temporal Divergente (Sueldo vs. Cargo):**  
    Los incrementos salariales (por Decretos Supremos de incremento salarial en Bolivia, méritos individuales o promociones de categoría) ocurren frecuentemente sin que exista un cambio de cargo funcional, departamento, área o sede física. Si el salario reside como atributo de la asignación laboral, cada aumento obliga a finalizar la asignación vigente (`fecha_fin = now()`) y duplicar por completo la tupla organizativa en una nueva fila, generando redundancia artificial y contaminando el historial de promociones y traslados de personal.
@@ -19,9 +19,12 @@ En el diseño fundacional plasmado en el [ADR-001](001-estructura-organizacional
 2. **Doble Naturaleza de las Sedes Operativas:**  
    Caramelos Watts opera con múltiples sedes físicas (Oficina Central, Planta Industrial 6to Anillo, Agencias Regionales). La ubicación física de trabajo no debe acoplarse rígidamente a la jerarquía departamental (por ejemplo, personal del Departamento Comercial o de Contabilidad puede prestar servicios en la Planta o en Oficina Central indistintamente).
 
-3. **Compatibilidad con Módulos Transaccionales Futuros:**  
+3. **Diversidad de Jornadas y Presencialidad en la Fuerza Laboral:**  
+   Conviven colaboradores con dedicación a tiempo completo, medio tiempo (pasantes y personal de apoyo) y modalidades presenciales vs. remotas o híbridas. Vincular estas condiciones al puesto funcional duplicaría innecesariamente los cargos en el catálogo.
+
+4. **Compatibilidad con Módulos Transaccionales Futuros:**  
    El modelo debe proyectarse de manera natural para soportar tres extensiones sin requerir refactorizaciones destructivas de esquema:
-   * **Control de Tiempo y Asistencia:** Fichajes vinculados a sedes físicas o rutas móviles.
+   * **Control de Tiempo y Asistencia:** Fichajes vinculados a sedes físicas o rutas móviles según la modalidad contractual.
    * **Gestión de Ausencias y Licencias:** Permisos, bajas y vacaciones por colaborador.
    * **Liquidación de Nómina:** Procesamiento masivo por calendarios (fijos mensuales vs. comisionistas quincenales), integrando haberes fijos pactados con remuneraciones variables (comisiones por ventas).
 
@@ -46,6 +49,8 @@ Se desacoplan los tres ejes del colaborador: su **ubicación física**, su **per
                             • departamento_id
                             • area_id (opcional)
                             • tipo_relacion (dependiente, freelance, etc.)
+                            • tipo_jornada (tiempo_completo, medio_tiempo, por_horas)
+                            • modalidad_trabajo (presencial, remoto, hibrido)
                             • frecuencia_pago (mensual, quincenal)
                             • vigencia (fecha_inicio, fecha_fin)
                             • estado (activo, inactivo)
@@ -97,6 +102,15 @@ Se incorpora la columna `moneda varchar(3) NOT NULL DEFAULT 'BOB'` en `compensac
 * No impone ninguna sobrecarga lógica ni de conversión cambiaria en la etapa actual (todos los contratos operan en Bolivianos).
 * Garantiza la extensibilidad del modelo sin migraciones destructivas ni rotura de interfaces en caso de incorporar a futuro contratistas externos o consultorías pactadas en divisas extranjeras (USD).
 
+### G. Modelado de Carga Horaria (`tipo_jornada`) y Presencialidad (`modalidad_trabajo`) en la Asignación
+Se integran las dimensiones de jornada laboral y presencialidad dentro de `asignaciones_laborales`:
+* **Atributo Contractual (*Placement*), no del Cargo (*Job Profile*):**  
+  El cargo representa el perfil funcional abstracto (*ej. "Auxiliar de Ventas"*). Asignar la carga horaria o la presencialidad en `cargos` obligaría a duplicar innecesariamente los puestos en el catálogo (*"Auxiliar de Ventas Full-time"*, *"Auxiliar de Ventas Part-time"*, *"Auxiliar de Ventas Remoto"*), degradando la normalización y complicando la reportería de puestos.
+* **Carga Horaria (`tipo_jornada`):**  
+  Distingue entre `tiempo_completo` (jornada ordinaria de 40 a 48 hrs semanales según normativa), `medio_tiempo` (20 a 24 hrs semanales, típico de pasantías o turnos reducidos) y `por_horas` (esquemas de consultoría o apoyo temporal).
+* **Modalidad de Asistencia (`modalidad_trabajo`):**  
+  Modela la presencialidad: `presencial` (oficina central o planta industrial), `remoto` e `hibrido`. Esto prepara la base para las reglas de validación en el futuro módulo de Control de Asistencia (discriminando qué colaboradores deben registrar marcaciones físicas en biométricos vs. aplicativos móviles).
+
 ---
 
 ## 4. Justificación Teórica y Análisis de Formas Normales
@@ -112,7 +126,7 @@ Si bien la tupla se encontraba en 3FN estricta respecto a sus dependencias funci
 ### Descomposición Relacional Adoptada
 Al desacoplar la relación en:
 
-$$\text{AsignacionLaboral}(\underline{\text{ID}}, \text{Persona}, \text{Cargo}, \text{Sucursal}, \text{Depto}, \text{Area}, \text{FrecuenciaPago}, \text{Fechas})$$
+$$\text{AsignacionLaboral}(\underline{\text{ID}}, \text{Persona}, \text{Cargo}, \text{Sucursal}, \text{Depto}, \text{Area}, \text{TipoRelacion}, \text{TipoJornada}, \text{ModalidadTrabajo}, \text{FrecuenciaPago}, \text{Fechas})$$
 $$\text{Compensacion}(\underline{\text{ID}}, \text{AsignacionID}, \text{SueldoBase}, \text{Moneda}, \text{TipoPago}, \text{Fechas})$$
 
 1. **Aislamiento de la Frecuencia de Mutación:** Las promociones y traslados (baja frecuencia) se auditan en `asignaciones_laborales`; las revisiones y ajustes salariales (alta frecuencia periódica) se auditan en `compensaciones`.
@@ -141,6 +155,7 @@ $$\text{Compensacion}(\underline{\text{ID}}, \text{AsignacionID}, \text{SueldoBa
 * **Independencia Operativa:** Permite ejecutar aumentos salariales masivos (ej. aplicación de Decretos Supremos de incremento salarial) mediante inserciones directas en `compensaciones` sin tocar las estructuras organizativas ni duplicar historiales de cargo.
 * **Preparación Directa para Nómina:** El motor de liquidación puede consultar directamente el último sueldo base vigente de cada asignación activa sin filtros complejos sobre la tabla de cargos o traslados.
 * **Sedes Físicas Claramente Delimitadas:** Permite la futura agregación de reportes de headcount y costos laborales por sede geográfica (`sucursales`), esencial para la gestión de Caramelos Watts en Santa Cruz y el resto del país.
+* **Flexibilidad Contractual sin Inflación de Catálogos:** Permite contratar colaboradores bajo diferentes jornadas (full-time, part-time) y modalidades de presencialidad sobre un mismo cargo funcional sin redundancia.
 * **Alineación con Estándares Internacionales:** El diseño replica las mejores prácticas de la arquitectura de datos de Workday y SAP SuccessFactors, fortaleciendo el rigor de la defensa académica en INF-312.
 
 ### Desventajas y Mitigaciones (Cons):
