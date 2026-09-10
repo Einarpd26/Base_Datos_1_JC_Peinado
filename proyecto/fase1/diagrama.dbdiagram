@@ -28,14 +28,14 @@
       {
         "name": "tipos_cargo",
         "schemaName": "public",
-        "x": 34.90012239509653,
-        "y": 71.27446511775265
+        "x": 19.150057976624794,
+        "y": 71.27446511775271
       },
       {
         "name": "cargos",
         "schemaName": "public",
-        "x": 400.45245756494785,
-        "y": 112.94085449994196
+        "x": 400.77618803369785,
+        "y": 101.91580940701175
       },
       {
         "name": "personas",
@@ -46,20 +46,20 @@
       {
         "name": "personas_documentos",
         "schemaName": "public",
-        "x": 802.9345550737407,
-        "y": 603.0380509630061
+        "x": 778.1994476518657,
+        "y": 637.6881926836439
       },
       {
         "name": "asignaciones_laborales",
         "schemaName": "public",
-        "x": 773.2920662149245,
-        "y": 115.8126823329336
+        "x": 778.1994476518657,
+        "y": 150.46282405357147
       },
       {
         "name": "sucursales",
         "schemaName": "public",
-        "x": 41.92512239509654,
-        "y": 301.9752125809569
+        "x": 21.410480975225937,
+        "y": 298.8251996972626
       }
     ],
     "tableGroupCollapseStates": [],
@@ -179,6 +179,21 @@
         "firstRelation": "1",
         "secondFieldNames": [
           "area_id"
+        ],
+        "secondTableName": "asignaciones_laborales",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "sucursales",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "sucursal_id"
         ],
         "secondTableName": "asignaciones_laborales",
         "secondSchemaName": "public",
