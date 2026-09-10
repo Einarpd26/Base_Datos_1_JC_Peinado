@@ -1,7 +1,7 @@
 // ============================================================
 // Proyecto Final: INF-312 Base de Datos I (UAGRM)
 // Caso de Estudio: Recursos Humanos — Caramelos Watts Casal S.R.L.
-// Fuente de Diseño: ADR-001 (Modelado Organizacional y Desnormalización)
+// Fuente de Diseño: ADR-001 (Modelado Organizacional) y ADR-002 (Compensaciones y Sucursales)
 // Herramienta compatible: https://dbdiagram.io/
 // Claves: Autoincrementales numéricas (bigserial / bigint)
 // ============================================================
@@ -10,10 +10,11 @@ Project rrhh_caramelos_watts {
   database_type: 'PostgreSQL'
   Note: '''
     # Sistema de Gestión de Recursos Humanos — Caramelos Watts
-    Modelo de datos para Fase 1 según ADR-001:
+    Modelo de datos para Fase 1 según ADR-001 y ADR-002:
     - Claves primarias autoincrementales (bigserial) y foráneas (bigint)
     - Jerarquía tipada: Unidades -> Departamentos -> Áreas
-    - Desacoplamiento: Persona (Civil) vs Cargo (Perfil) vs Asignación Laboral (Placement/Historial)
+    - Sedes Físicas: Sucursales independientes de la jerarquía funcional
+    - Desacoplamiento: Persona (Civil) vs Cargo (Perfil) vs Asignación Laboral (Placement) vs Compensaciones (Sueldo)
     - Desnormalización intencionada justificada de area_id y departamento_id en asignaciones_laborales
   '''
 }
@@ -43,6 +44,17 @@ enum tipo_relacion_enum {
 enum estado_asignacion_enum {
   activo
   inactivo
+}
+
+enum frecuencia_pago_enum {
+  mensual
+  quincenal
+}
+
+enum tipo_pago_enum {
+  fijo
+  comisionista
+  mixto
 }
 
 enum tipo_documento_enum {
@@ -123,14 +135,10 @@ Table tipos_cargo {
 Table cargos {
   id bigserial [pk]
   tipo_cargo_id bigint [not null, ref: > tipos_cargo.id]
-  nombre varchar(100) [not null, note: 'Perfil funcional: Contador, Auxiliar, Vendedor, HR Manager']
+  nombre varchar(100) [not null, unique, note: 'Perfil funcional: Contador, Auxiliar, Vendedor, HR Manager']
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
-
-  indexes {
-    (tipo_cargo_id, nombre) [unique]
-  }
 
   Note: 'Catálogo de puestos desacoplado de la estructura departamental (según ADR-001).'
 }
@@ -199,8 +207,8 @@ Table asignaciones_laborales {
   departamento_id bigint [not null, ref: > departamentos.id, note: 'Obligatorio: departamento de pertenencia según ADR-001']
   area_id bigint [null, ref: > areas.id, note: 'Opcional: nulo cuando depende directo de jefatura departamental']
   tipo_relacion tipo_relacion_enum [not null, default: 'dependiente']
-  sueldo_acordado decimal(12,2) [not null, note: 'Salario contractual pactado para esta asignación']
-  fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sueldo/sede']
+  frecuencia_pago frecuencia_pago_enum [not null, default: 'mensual', note: 'Periodicidad de liquidación (Pay Group: mensual fijos vs quincenal comisionistas)']
+  fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sede']
   fecha_fin date [null, note: 'Nulo si es la asignación vigente actualmente']
   estado estado_asignacion_enum [not null, default: 'activo']
   created_at timestamptz [not null, default: `now()`]
@@ -214,9 +222,38 @@ Table asignaciones_laborales {
   }
 
   Note: '''
-    Entidad histórica central según ADR-001:
-    - Registra ascensos, traslados departamentales, cambios de sede física y aumentos salariales.
+    Entidad histórica central según ADR-001 y ADR-002:
+    - Registra ascensos, traslados departamentales y cambios de sede física.
     - La consistencia entre area_id y departamento_id se valida mediante trigger de integridad.
+    - El historial salarial se desacopla a la entidad compensaciones.
+  '''
+}
+
+// ------------------------------------------------------------
+// 5. PAQUETE DE COMPENSACIONES (Historial Económico)
+// ------------------------------------------------------------
+
+Table compensaciones {
+  id bigserial [pk]
+  asignacion_laboral_id bigint [not null, ref: > asignaciones_laborales.id, note: 'Asignación contractual a la que pertenece esta remuneración']
+  sueldo_base decimal(12,2) [not null, note: 'Salario contractual pactado recurrente (fijo o piso garantizado)']
+  moneda varchar(3) [not null, default: 'BOB', note: 'Código ISO de moneda (BOB por defecto)']
+  tipo_pago tipo_pago_enum [not null, default: 'fijo', note: 'Modalidad de cálculo: fijo, comisionista o mixto']
+  fecha_inicio date [not null, note: 'Inicio de vigencia de este paquete salarial']
+  fecha_fin date [null, note: 'Nulo si es la compensación vigente actualmente']
+  motivo_cambio text [note: 'Ej. Ingreso inicial, Decreto Supremo de Incremento, Mérito']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    asignacion_laboral_id
+    (asignacion_laboral_id, fecha_fin) [note: 'Optimiza la búsqueda del sueldo activo de la asignación']
+  }
+
+  Note: '''
+    Historial salarial y paquete de compensación según ADR-002:
+    - Desacopla las variaciones económicas del puesto laboral.
+    - Permite incrementos salariales sin versionar la asignación organizativa.
+    - Las comisiones en dinero se procesan transaccionalmente en Nómina.
   '''
 }
 
@@ -243,4 +280,5 @@ TableGroup Expediente_Colaborador {
 
 TableGroup Gestion_Laboral {
   asignaciones_laborales
+  compensaciones
 }

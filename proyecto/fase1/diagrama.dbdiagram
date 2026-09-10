@@ -58,8 +58,14 @@
       {
         "name": "sucursales",
         "schemaName": "public",
-        "x": 21.410480975225937,
-        "y": 298.8251996972626
+        "x": 18.35890600619834,
+        "y": 295.77362472823495
+      },
+      {
+        "name": "compensaciones",
+        "schemaName": "public",
+        "x": 1214.6032966574937,
+        "y": 7.2744651177526976
       }
     ],
     "tableGroupCollapseStates": [],

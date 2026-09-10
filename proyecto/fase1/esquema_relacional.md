@@ -78,12 +78,11 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    `CARGOS(`  
    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_cargo_id {FK → TIPOS_CARGO.id},`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`nombre,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nombre {AK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`descripcion [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`activo,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
-   `)`  
-   *Restricción de unicidad compuesta:* `{AK(tipo_cargo_id, nombre)}`
+   `)`
 
 ---
 
@@ -141,13 +140,26 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`departamento_id {FK → DEPARTAMENTOS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`area_id [NULL] {FK → AREAS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_relacion,`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`sueldo_acordado,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`frecuencia_pago,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_inicio,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_fin [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`estado,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
    `)`
+
+10. **COMPENSACIONES**  
+    `COMPENSACIONES(`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`asignacion_laboral_id {FK → ASIGNACIONES_LABORALES.id},`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`sueldo_base,`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`moneda,`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_pago,`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_inicio,`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_fin [NULL],`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`motivo_cambio [NULL],`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
+    `)`
 
 ---
 
@@ -162,3 +174,4 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 * `ASIGNACIONES_LABORALES.sucursal_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar una sede física asignada a contratos).
 * `ASIGNACIONES_LABORALES.departamento_id` $\rightarrow$ `ON DELETE RESTRICT`.
 * `ASIGNACIONES_LABORALES.area_id` $\rightarrow$ `ON DELETE SET NULL`.
+* `COMPENSACIONES.asignacion_laboral_id` $\rightarrow$ `ON DELETE RESTRICT`.
