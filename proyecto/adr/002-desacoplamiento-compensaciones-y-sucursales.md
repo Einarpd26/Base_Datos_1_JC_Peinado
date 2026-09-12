@@ -6,6 +6,7 @@
 * **Contexto Académico:** INF-312 Base de Datos I (UAGRM)
 * **Autor:** Einar Padilla Delgadillo
 * **Actualiza y Extiende:** Modifica la modelación del salario pactado en [ADR-001](001-estructura-organizacional.md), extrayendo `sueldo_acordado` hacia la entidad histórica desacoplada `compensaciones` y completando las dimensiones operativas de sede, jornada y presencialidad en `asignaciones_laborales`.
+* **Enmienda (2026-09-12):** Se incorpora la Sección 3.H, que añade anulación lógica auditada (`anulado_en`, `anulado_por`) a `compensaciones`, tras detectarse durante la implementación del CRUD administrativo que la operación de borrado ejecutaba un `DELETE` físico, inconsistente con el resto de catálogos del dominio RRHH.
 
 ---
 
@@ -65,6 +66,7 @@ Se desacoplan los tres ejes del colaborador: su **ubicación física**, su **per
                                      • tipo_pago (fijo, comisionista, mixto)
                                      • vigencia (fecha_inicio, fecha_fin)
                                      • motivo_cambio
+                                     • anulado_en / anulado_por (anulación lógica)
 ```
 
 ---
@@ -111,6 +113,24 @@ Se integran las dimensiones de jornada laboral y presencialidad dentro de `asign
 * **Modalidad de Asistencia (`modalidad_trabajo`):**  
   Modela la presencialidad: `presencial` (oficina central o planta industrial), `remoto` e `hibrido`. Esto prepara la base para las reglas de validación en el futuro módulo de Control de Asistencia (discriminando qué colaboradores deben registrar marcaciones físicas en biométricos vs. aplicativos móviles).
 
+### H. Anulación Lógica de Registros de Compensación Erróneos (Soft Delete Auditado)
+
+Durante la implementación del CRUD administrativo de `compensaciones` se detectó que el endpoint de eliminación ejecutaba un `DELETE` físico sobre la tabla, en contraste con el resto de los catálogos del dominio RRHH (`departamentos`, `cargos`, `sucursales`, `tipos_cargo`, `unidades_administrativas`), que ya aplican baja lógica mediante el atributo `activo`. Se decidió corregir esta inconsistencia introduciendo dos columnas nuevas, `anulado_en timestamptz NULL` y `anulado_por uuid NULL`, en lugar de reutilizar `fecha_fin` o el patrón booleano `activo`.
+
+* **Distinción entre Vigencia (Hecho de Negocio) y Anulación (Corrección de Datos):**  
+  `fecha_fin` responde a la pregunta *"¿cuándo dejó de pagarse este paquete de compensación?"* — es un hecho salarial real, consumido por el futuro motor de Nómina. `anulado_en`/`anulado_por` responden a una pregunta distinta: *"¿este registro debería haber existido?"*. Colapsar ambos conceptos en un mismo atributo obligaría a mentir en el historial: cerrar la vigencia de un registro cargado por error simularía que el colaborador efectivamente percibió ese sueldo hasta una fecha determinada, cuando en realidad el evento salarial nunca ocurrió.
+* **Precedente en Sistemas HCM de Clase Mundial:**  
+  Ningún ERP de recursos humanos maduro expone un `DELETE` físico sobre registros de compensación al usuario final, precisamente porque estos datos son insumo de auditorías laborales y cálculos retroactivos de nómina:
+  * **SAP HCM (Infotype 0008 — Basic Pay):** distingue explícitamente entre operación *Change* (alta de un registro nuevo con delimitación automática del anterior — equivalente a nuestro `fecha_fin`) y operación *Correction* (edición de un registro existente sin generar una nueva línea de tiempo, reservada para errores de carga). Los registros que deben desaparecer de la vista de negocio se marcan con un indicador de borrado lógico interno, nunca se eliminan físicamente, dado su impacto en el cálculo retroactivo de nómina (*retro-payroll*).
+  * **SAP SuccessFactors Employee Central:** replica el mismo principio sobre objetos *time-sliced* (MDF): "insertar" y "corregir" son acciones distintas en la propia interfaz, y toda modificación queda registrada en el *Data Change Audit Trail*, incluso las correcciones.
+  * **Workday:** no permite borrar un evento de compensación; el usuario ejecuta un *Cancel* sobre el *business process*, que marca el evento como `Rescinded` y lo conserva visible en el historial de auditoría.
+* **Auditoría de Responsable (`anulado_por`):**  
+  Se incorpora la trazabilidad de quién ejecutó la anulación, siguiendo el mismo principio que motiva el *Data Change Audit Trail* de SuccessFactors. Sin este dato, una anulación queda indistinguible de un error del sistema ante una auditoría laboral real.
+* **Ausencia de Llave Foránea Física hacia `usuarios` (Consistencia con Aislamiento de Esquemas):**  
+  `anulado_por` almacena el `id` (uuid) del usuario autenticado que ejecutó la anulación, pero **no** se declara como llave foránea física hacia `inventory_manager.usuarios`, dado que dicha tabla reside en un esquema distinto (`inventory_manager`) al de este dominio (`rrhh`). Esto replica el patrón ya establecido en `personas.usuario_id`, que vincula una persona a su cuenta de sistema mediante una columna `uuid` validada a nivel de aplicación, sin cruzar la frontera de esquemas con una restricción de integridad referencial física. La validación de que el `uuid` corresponde a un usuario real ocurre en la capa de servicio (API), no en la base de datos.
+* **Ajuste al Índice Único Parcial de Vigencia:**  
+  Como consecuencia directa de esta decisión, el índice único parcial descrito en la Sección 5.1 debe incorporar la condición `anulado_en IS NULL` en su predicado. De lo contrario, un registro anulado que conserve `fecha_fin IS NULL` seguiría siendo contado como "la compensación vigente" de la asignación laboral, bloqueando indefinidamente la creación de un registro de reemplazo.
+
 ---
 
 ## 4. Justificación Teórica y Análisis de Formas Normales
@@ -137,8 +157,8 @@ $$\text{Compensacion}(\underline{\text{ID}}, \text{AsignacionID}, \text{SueldoBa
 ## 5. Garantía de Consistencia e Integridad
 
 1. **Unicidad de Vigencia en Compensaciones:**  
-   Para una asignación laboral dada, a lo sumo un registro de compensación puede tener `fecha_fin IS NULL` (compensación activa en curso). Esto se garantiza mediante un índice único parcial:
-   $$\text{UNIQUE}(\text{asignacion\_laboral\_id}) \quad \text{WHERE} \quad (\text{fecha\_fin IS NULL})$$
+   Para una asignación laboral dada, a lo sumo un registro de compensación **no anulado** puede tener `fecha_fin IS NULL` (compensación activa en curso). Esto se garantiza mediante un índice único parcial que excluye los registros anulados lógicamente (ver Sección 3.H):
+   $$\text{UNIQUE}(\text{asignacion\_laboral\_id}) \quad \text{WHERE} \quad (\text{fecha\_fin IS NULL} \land \text{anulado\_en IS NULL})$$
 
 2. **Invariante de Fechas de Vigencia:**  
    La `fecha_inicio` de una compensación debe estar contenida dentro del período de vigencia de la asignación laboral a la que pertenece:
@@ -146,6 +166,10 @@ $$\text{Compensacion}(\underline{\text{ID}}, \text{AsignacionID}, \text{SueldoBa
 
 3. **Integridad de Sede:**  
    Toda asignación laboral debe estar asociada obligatoriamente a una sucursal activa al momento de la contratación.
+
+4. **Consistencia de la Anulación Lógica:**  
+   `anulado_por` solo tiene sentido en presencia de `anulado_en`, y viceversa: un registro no puede tener responsable de anulación sin fecha de anulación, ni fecha de anulación sin responsable identificado. Se garantiza mediante una restricción de verificación:
+   $$(\text{anulado\_en IS NULL}) \iff (\text{anulado\_por IS NULL})$$
 
 ---
 

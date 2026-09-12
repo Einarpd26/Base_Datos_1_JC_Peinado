@@ -278,11 +278,13 @@ Table compensaciones {
   fecha_inicio date [not null, note: 'Inicio de vigencia de este paquete salarial']
   fecha_fin date [null, note: 'Nulo si es la compensación vigente actualmente']
   motivo_cambio text [note: 'Ej. Ingreso inicial, Decreto Supremo de Incremento, Mérito']
+  anulado_en timestamptz [null, note: 'Anulación lógica (ADR-002 §3.H): no nulo si el registro fue cargado por error y no representa un hecho salarial real']
+  anulado_por bigint [null, note: 'Referencia lógica al usuario que anuló el registro. Sin FK física: replica el patrón de personas.usuario_id (ADR-002 §3.H)']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
     asignacion_laboral_id
-    (asignacion_laboral_id, fecha_fin) [note: 'Optimiza la búsqueda del sueldo activo de la asignación']
+    (asignacion_laboral_id, fecha_fin, anulado_en) [note: 'Optimiza la búsqueda del sueldo activo no anulado de la asignación']
   }
 
   Note: '''
@@ -290,6 +292,13 @@ Table compensaciones {
     - Desacopla las variaciones económicas del puesto laboral.
     - Permite incrementos salariales sin versionar la asignación organizativa.
     - Las comisiones en dinero se procesan transaccionalmente en Nómina.
+    - Anulación lógica auditada (§3.H): fecha_fin representa el cierre real de vigencia
+      (hecho salarial); anulado_en/anulado_por representan la corrección de un registro
+      erróneo. Ambos conceptos son disjuntos y no deben colapsarse en un mismo atributo.
+    - Restricción de negocio (no expresable en sintaxis DBML nativa — implementar como
+      índice único parcial en SQL): UNIQUE(asignacion_laboral_id) WHERE fecha_fin IS NULL
+      AND anulado_en IS NULL.
+    - Restricción de negocio adicional (CHECK en SQL): (anulado_en IS NULL) = (anulado_por IS NULL).
   '''
 }
 
