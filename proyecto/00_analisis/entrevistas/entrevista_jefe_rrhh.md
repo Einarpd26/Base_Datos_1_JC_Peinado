@@ -89,6 +89,7 @@ tipo, solo datos identificatorios básicos.
 **7. ¿Qué tipos de vínculo laboral manejan, y existe período de prueba?**
 
 Conviven varios tipos de vínculo:
+
 - **Personal fijo dependiente** (administrativo, fiscalizadores regionales),
   con contrato formal.
 - **Personal comisionista**: distribuidores y la fuerza de ventas (promotores
@@ -129,6 +130,7 @@ registrado con su propia vigencia (desde/hasta).
 **10. ¿Cómo calculan y pagan la planilla hoy?**
 
 Hay dos periodicidades distintas según el tipo de vínculo:
+
 - **Comisionistas** (promotores de ventas, distribuidores): pago **quincenal**.
 - **Personal fijo** (dependiente): entra en **planilla mensual**.
 
@@ -138,6 +140,7 @@ cada persona/contrato tenga su propia periodicidad de pago derivada de su
 tipo de vínculo.
 
 **Conceptos de planilla:**
+
 - **Personal fijo**: todo lo regido por la Ley General del Trabajo de Bolivia
   (aguinaldo, indemnización, y demás beneficios de ley — a detallar si hace
   falta, pero se resuelven por norma, no por decisión interna).
@@ -176,6 +179,7 @@ Contabilidad, Legal, RRHH y Comercial, existen **Almacén** y **Limpieza**
 **¿Cómo registran la asistencia?**
 
 Dos mecanismos distintos según el tipo de personal:
+
 - **Personal fijo** (oficina) y **personal operativo de planta**: marcan
   asistencia en un **biométrico** físico.
 - **Promotores y freelancers** (fuerza de venta en ruta): marcan desde una
@@ -227,7 +231,7 @@ datos de prueba reales disponibles.
 
 **14. ¿Cómo es el proceso de baja, y qué pasa con la información después?**
 
-Cuando alguien renuncia, se le pide la **carta de renuncia** y se
+Cuando alguien renuncia, se le pide la **|carta de renuncia** y se
 **regulariza la documentación**, tal como lo exige la Ley General del
 Trabajo.
 
