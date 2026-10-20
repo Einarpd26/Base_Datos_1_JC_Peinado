@@ -1,0 +1,279 @@
+-- ============================================================
+-- Migration 0001: esquema inicial RRHH (Caramelos Watts)
+-- Fuente: ADR-001, ADR-002 (incl. §3.H), proyecto/fase1/diagrama.dbml
+-- Requiere PostgreSQL 15+ (UNIQUE NULLS NOT DISTINCT)
+-- Texto como text; dominios cerrados modelados con text + CHECK (sin tipos enum)
+-- Fuera de alcance (segunda migración): turnos, marcaciones (ADR-003)
+-- ============================================================
+
+create schema if not exists rrhh;
+
+-- ------------------------------------------------------------
+-- 1. Estructura organizacional
+-- ------------------------------------------------------------
+create table rrhh.unidades_administrativas (
+  id          bigint generated always as identity primary key,
+  nombre      text not null unique,
+  descripcion text,
+  activo      boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+create table rrhh.departamentos (
+  id                       bigint generated always as identity primary key,
+  unidad_administrativa_id bigint not null
+    references rrhh.unidades_administrativas (id) on delete restrict,
+  nombre                   text not null unique,
+  descripcion              text,
+  activo                   boolean not null default true,
+  created_at               timestamptz not null default now()
+);
+create index departamentos_unidad_idx on rrhh.departamentos (unidad_administrativa_id);
+
+create table rrhh.areas (
+  id              bigint generated always as identity primary key,
+  departamento_id bigint not null
+    references rrhh.departamentos (id) on delete cascade,
+  nombre          text not null,
+  descripcion     text,
+  activo          boolean not null default true,
+  created_at      timestamptz not null default now(),
+  constraint areas_departamento_nombre_key unique (departamento_id, nombre)
+);
+
+create table rrhh.sucursales (
+  id         bigint generated always as identity primary key,
+  nombre     text not null,
+  ciudad     text not null,
+  direccion  text,
+  activo     boolean not null default true,
+  created_at timestamptz not null default now(),
+  constraint sucursales_ciudad_nombre_key unique (ciudad, nombre)
+);
+
+-- ------------------------------------------------------------
+-- 2. Catálogo de puestos
+-- ------------------------------------------------------------
+create table rrhh.tipos_cargo (
+  id          bigint generated always as identity primary key,
+  nombre      text not null unique,
+  descripcion text,
+  activo      boolean not null default true,
+  created_at  timestamptz not null default now()
+);
+
+create table rrhh.cargos (
+  id            bigint generated always as identity primary key,
+  tipo_cargo_id bigint not null
+    references rrhh.tipos_cargo (id) on delete restrict,
+  nombre        text not null unique,
+  descripcion   text,
+  activo        boolean not null default true,
+  created_at    timestamptz not null default now()
+);
+create index cargos_tipo_cargo_idx on rrhh.cargos (tipo_cargo_id);
+
+-- ------------------------------------------------------------
+-- 3. Identidad y legajo personal
+-- ------------------------------------------------------------
+create table rrhh.personas (
+  id                       bigint generated always as identity primary key,
+  usuario_id               uuid unique,  -- referencia lógica a auth.users, sin FK física (ADR-002 §3.H)
+  primer_nombre            text not null,
+  segundo_nombre           text,
+  apellido_paterno         text not null,
+  apellido_materno         text,
+  tipo_documento_identidad text not null default 'ci'
+    check (tipo_documento_identidad in ('ci', 'carnet_extranjeria', 'pasaporte')),
+  nro_documento            text not null,
+  ci_complemento           text,
+  ci_expedicion            text not null default 'SC'
+    check (ci_expedicion in ('SC', 'LP', 'CB', 'OR', 'PT', 'TJ', 'CH', 'BE', 'PD', 'EXT')),
+  nacionalidad             text not null default 'boliviana',
+  fecha_nacimiento         date,
+  genero                   text
+    check (genero in ('M', 'F', 'otro')),
+  nombre_completo          text generated always as (
+    primer_nombre
+    || coalesce(' ' || segundo_nombre, '')
+    || ' ' || apellido_paterno
+    || coalesce(' ' || apellido_materno, '')
+  ) stored,
+  celular                  text,
+  celular_alternativo      text,
+  email_personal           text,
+  direccion                text,
+  banco                    text,
+  nro_cuenta               text,
+  tipo_cuenta              text
+    check (tipo_cuenta in ('ahorro', 'corriente')),
+  emergencia_nombre        text,
+  emergencia_celular       text,
+  emergencia_parentesco    text,
+  created_at               timestamptz not null default now(),
+  updated_at               timestamptz not null default now(),
+  constraint personas_documento_key
+    unique nulls not distinct (tipo_documento_identidad, nro_documento, ci_complemento)
+);
+
+create table rrhh.personas_documentos (
+  id             bigint generated always as identity primary key,
+  persona_id     bigint not null
+    references rrhh.personas (id) on delete cascade,
+  tipo           text not null
+    check (tipo in ('cv', 'contrato', 'otro')),
+  nombre_archivo text not null,
+  storage_path   text not null unique,  -- ruta relativa al bucket; la URL se resuelve en runtime (agnóstico al proveedor)
+  created_at     timestamptz not null default now()
+);
+create index personas_documentos_persona_idx on rrhh.personas_documentos (persona_id, created_at);
+
+-- ------------------------------------------------------------
+-- 4. Asignación laboral (placement / contrato)
+-- ------------------------------------------------------------
+create table rrhh.asignaciones_laborales (
+  id                bigint generated always as identity primary key,
+  persona_id        bigint not null
+    references rrhh.personas (id) on delete cascade,
+  cargo_id          bigint not null
+    references rrhh.cargos (id) on delete restrict,
+  sucursal_id       bigint not null
+    references rrhh.sucursales (id) on delete restrict,
+  departamento_id   bigint not null
+    references rrhh.departamentos (id) on delete restrict,
+  area_id           bigint
+    references rrhh.areas (id) on delete set null,
+  tipo_relacion     text not null default 'dependiente'
+    check (tipo_relacion in ('dependiente', 'freelance', 'contrato_servicio', 'pasantia')),
+  tipo_jornada      text not null default 'tiempo_completo'
+    check (tipo_jornada in ('tiempo_completo', 'medio_tiempo', 'por_horas')),
+  modalidad_trabajo text not null default 'presencial'
+    check (modalidad_trabajo in ('presencial', 'remoto', 'hibrido')),
+  frecuencia_pago   text not null default 'mensual'
+    check (frecuencia_pago in ('mensual', 'quincenal')),
+  fecha_inicio      date not null,
+  fecha_fin         date,
+  estado            text not null default 'activo'
+    check (estado in ('activo', 'inactivo')),
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  constraint asignaciones_fechas_chk check (fecha_fin is null or fecha_fin >= fecha_inicio)
+);
+create index asignaciones_sucursal_idx     on rrhh.asignaciones_laborales (sucursal_id);
+create index asignaciones_persona_fin_idx  on rrhh.asignaciones_laborales (persona_id, fecha_fin);
+create index asignaciones_cargo_idx        on rrhh.asignaciones_laborales (cargo_id);
+create index asignaciones_departamento_idx on rrhh.asignaciones_laborales (departamento_id);
+create index asignaciones_area_idx         on rrhh.asignaciones_laborales (area_id);
+
+-- ------------------------------------------------------------
+-- 5. Compensaciones (historial económico)
+-- ------------------------------------------------------------
+create table rrhh.compensaciones (
+  id                    bigint generated always as identity primary key,
+  asignacion_laboral_id bigint not null
+    references rrhh.asignaciones_laborales (id) on delete restrict,
+  sueldo_base           numeric(12,2) not null,
+  moneda                text not null default 'BOB',
+  tipo_pago             text not null default 'fijo'
+    check (tipo_pago in ('fijo', 'comisionista', 'mixto')),
+  fecha_inicio          date not null,
+  fecha_fin             date,
+  motivo_cambio         text,
+  anulado_en            timestamptz,
+  anulado_por           uuid,  -- referencia lógica a auth.users, sin FK física (ADR-002 §3.H)
+  created_at            timestamptz not null default now(),
+  constraint compensaciones_sueldo_chk  check (sueldo_base >= 0),
+  constraint compensaciones_moneda_chk  check (moneda ~ '^[A-Z]{3}$'),
+  constraint compensaciones_fechas_chk  check (fecha_fin is null or fecha_fin >= fecha_inicio),
+  constraint compensaciones_anulacion_chk check ((anulado_en is null) = (anulado_por is null))
+);
+create index compensaciones_vigencia_idx
+  on rrhh.compensaciones (asignacion_laboral_id, fecha_fin, anulado_en);
+-- A lo sumo una compensación vigente y no anulada por asignación (ADR-002 §5.1)
+create unique index compensaciones_vigente_uidx
+  on rrhh.compensaciones (asignacion_laboral_id)
+  where fecha_fin is null and anulado_en is null;
+
+-- ------------------------------------------------------------
+-- 6. Triggers de integridad
+-- ------------------------------------------------------------
+create function rrhh.set_updated_at() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+create trigger personas_set_updated_at
+  before update on rrhh.personas
+  for each row execute function rrhh.set_updated_at();
+
+create trigger asignaciones_set_updated_at
+  before update on rrhh.asignaciones_laborales
+  for each row execute function rrhh.set_updated_at();
+
+-- area_id debe pertenecer a departamento_id (ADR-001)
+create function rrhh.check_asignacion_area_departamento() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.area_id is not null and not exists (
+    select 1 from rrhh.areas a
+    where a.id = new.area_id and a.departamento_id = new.departamento_id
+  ) then
+    raise exception 'El area % no pertenece al departamento %', new.area_id, new.departamento_id
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger asignaciones_area_departamento_chk
+  before insert or update of area_id, departamento_id on rrhh.asignaciones_laborales
+  for each row execute function rrhh.check_asignacion_area_departamento();
+
+-- compensaciones.fecha_inicio >= asignaciones_laborales.fecha_inicio (ADR-002 §5.2)
+create function rrhh.check_compensacion_vigencia() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from rrhh.asignaciones_laborales al
+    where al.id = new.asignacion_laboral_id and al.fecha_inicio > new.fecha_inicio
+  ) then
+    raise exception 'La compensacion no puede iniciar antes de la asignacion laboral %', new.asignacion_laboral_id
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger compensaciones_vigencia_chk
+  before insert or update of asignacion_laboral_id, fecha_inicio on rrhh.compensaciones
+  for each row execute function rrhh.check_compensacion_vigencia();
+
+-- ------------------------------------------------------------
+-- 7. Seguridad: RLS activo, sin políticas ni grants a anon/authenticated.
+--    Solo service_role (backend) accede hasta definir políticas.
+-- ------------------------------------------------------------
+alter table rrhh.unidades_administrativas enable row level security;
+alter table rrhh.departamentos            enable row level security;
+alter table rrhh.areas                    enable row level security;
+alter table rrhh.sucursales               enable row level security;
+alter table rrhh.tipos_cargo              enable row level security;
+alter table rrhh.cargos                   enable row level security;
+alter table rrhh.personas                 enable row level security;
+alter table rrhh.personas_documentos      enable row level security;
+alter table rrhh.asignaciones_laborales   enable row level security;
+alter table rrhh.compensaciones           enable row level security;
+
+grant usage on schema rrhh to service_role;
+grant all on all tables    in schema rrhh to service_role;
+grant all on all sequences in schema rrhh to service_role;
+alter default privileges in schema rrhh grant all on tables    to service_role;
+alter default privileges in schema rrhh grant all on sequences to service_role;
