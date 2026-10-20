@@ -100,7 +100,7 @@ enum tipo_documento_enum {
 
 Table unidades_administrativas {
   id bigserial [pk]
-  nombre varchar(100) [not null, unique, note: 'Ej. Unidad Administrativa, Unidad Operativa']
+  nombre text [not null, unique, note: 'Ej. Unidad Administrativa, Unidad Operativa']
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
@@ -111,7 +111,7 @@ Table unidades_administrativas {
 Table departamentos {
   id bigserial [pk]
   unidad_administrativa_id bigint [not null, ref: > unidades_administrativas.id, note: '3FN estricta: todo departamento pertenece a una unidad']
-  nombre varchar(100) [not null, unique, note: 'Ej. Comercial, Contabilidad, Legal, Recursos Humanos']
+  nombre text [not null, unique, note: 'Ej. Comercial, Contabilidad, Legal, Recursos Humanos']
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
@@ -122,7 +122,7 @@ Table departamentos {
 Table areas {
   id bigserial [pk]
   departamento_id bigint [not null, ref: > departamentos.id, note: 'Todo área pertenece obligatoriamente a un departamento']
-  nombre varchar(100) [not null, note: 'Ej. Marketing, Ventas, E-Commerce']
+  nombre text [not null, note: 'Ej. Marketing, Ventas, E-Commerce']
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
@@ -136,8 +136,8 @@ Table areas {
 
 Table sucursales {
   id bigserial [pk]
-  nombre varchar(100) [not null, note: 'Ej. Oficina Administrativa Central, Planta Industrial 6to Anillo, Regional La Paz']
-  ciudad varchar(50) [not null, note: 'Santa Cruz, Cochabamba, La Paz, El Alto, Sucre, Tarija, etc.']
+  nombre text [not null, note: 'Ej. Oficina Administrativa Central, Planta Industrial 6to Anillo, Regional La Paz']
+  ciudad text [not null, note: 'Santa Cruz, Cochabamba, La Paz, El Alto, Sucre, Tarija, etc.']
   direccion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
@@ -155,7 +155,7 @@ Table sucursales {
 
 Table tipos_cargo {
   id bigserial [pk]
-  nombre varchar(100) [not null, unique, note: 'Ej. Administrativo, Comercial/Ventas, Operativo']
+  nombre text [not null, unique, note: 'Ej. Administrativo, Comercial/Ventas, Operativo']
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
@@ -166,7 +166,7 @@ Table tipos_cargo {
 Table cargos {
   id bigserial [pk]
   tipo_cargo_id bigint [not null, ref: > tipos_cargo.id]
-  nombre varchar(100) [not null, unique, note: 'Perfil funcional: Contador, Auxiliar, Vendedor, HR Manager']
+  nombre text [not null, unique, note: 'Perfil funcional: Contador, Auxiliar, Vendedor, HR Manager']
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
@@ -180,29 +180,29 @@ Table cargos {
 
 Table personas {
   id bigserial [pk]
-  usuario_id bigint [unique, null, note: 'Vínculo opcional con usuario del sistema']
-  primer_nombre varchar(50) [not null]
-  segundo_nombre varchar(50)
-  apellido_paterno varchar(50) [not null]
-  apellido_materno varchar(50)
+  usuario_id uuid [unique, null, note: 'Vínculo lógico opcional con auth.users (Supabase). Sin FK física']
+  primer_nombre text [not null]
+  segundo_nombre text
+  apellido_paterno text [not null]
+  apellido_materno text
   tipo_documento_identidad tipo_documento_identidad_enum [not null, default: 'ci', note: 'ci, carnet_extranjeria, pasaporte']
-  nro_documento varchar(20) [not null, note: 'Número de documento de identidad oficial']
-  ci_complemento varchar(10) [null, note: 'Complemento alfanumérico SEGIP (ej. 1A)']
+  nro_documento text [not null, note: 'Número de documento de identidad oficial']
+  ci_complemento text [null, note: 'Complemento alfanumérico SEGIP (ej. 1A)']
   ci_expedicion ci_expedicion_enum [not null, default: 'SC', note: 'Departamento emisor (SC, LP, CB, etc.) o EXT para extranjeros']
-  nacionalidad varchar(50) [not null, default: 'boliviana', note: 'País de origen del colaborador']
+  nacionalidad text [not null, default: 'boliviana', note: 'País de origen del colaborador']
   fecha_nacimiento date
   genero genero_enum
-  nombre_completo varchar(255) [note: 'Atributo calculado persistido (GENERATED STORED)']
-  celular varchar(20)
-  celular_alternativo varchar(20)
-  email_personal varchar(100)
+  nombre_completo text [note: 'Atributo calculado persistido (GENERATED STORED)']
+  celular text
+  celular_alternativo text
+  email_personal text
   direccion text
-  banco varchar(50)
-  nro_cuenta varchar(50)
+  banco text
+  nro_cuenta text
   tipo_cuenta tipo_cuenta_enum
-  emergencia_nombre varchar(100)
-  emergencia_celular varchar(20)
-  emergencia_parentesco varchar(50)
+  emergencia_nombre text
+  emergencia_celular text
+  emergencia_parentesco text
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 
@@ -217,9 +217,8 @@ Table personas_documentos {
   id bigserial [pk]
   persona_id bigint [not null, ref: > personas.id]
   tipo tipo_documento_enum [not null]
-  nombre_archivo varchar(255) [not null]
-  storage_path text [not null]
-  url text [not null]
+  nombre_archivo text [not null]
+  storage_path text [not null, unique, note: 'Ruta relativa al bucket. La URL (firmada o pública) se resuelve en runtime; no se persiste']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
@@ -251,9 +250,7 @@ Table asignaciones_laborales {
   updated_at timestamptz [not null, default: `now()`]
 
   indexes {
-    persona_id
     sucursal_id
-    estado
     (persona_id, fecha_fin) [note: 'Optimiza la búsqueda de la asignación laboral activa']
   }
 
@@ -273,17 +270,16 @@ Table compensaciones {
   id bigserial [pk]
   asignacion_laboral_id bigint [not null, ref: > asignaciones_laborales.id, note: 'Asignación contractual a la que pertenece esta remuneración']
   sueldo_base decimal(12,2) [not null, note: 'Salario contractual pactado recurrente (fijo o piso garantizado)']
-  moneda varchar(3) [not null, default: 'BOB', note: 'Código ISO de moneda (BOB por defecto)']
+  moneda text [not null, default: 'BOB', note: 'Código ISO de moneda (BOB por defecto)']
   tipo_pago tipo_pago_enum [not null, default: 'fijo', note: 'Modalidad de cálculo: fijo, comisionista o mixto']
   fecha_inicio date [not null, note: 'Inicio de vigencia de este paquete salarial']
   fecha_fin date [null, note: 'Nulo si es la compensación vigente actualmente']
   motivo_cambio text [note: 'Ej. Ingreso inicial, Decreto Supremo de Incremento, Mérito']
   anulado_en timestamptz [null, note: 'Anulación lógica (ADR-002 §3.H): no nulo si el registro fue cargado por error y no representa un hecho salarial real']
-  anulado_por bigint [null, note: 'Referencia lógica al usuario que anuló el registro. Sin FK física: replica el patrón de personas.usuario_id (ADR-002 §3.H)']
+  anulado_por uuid [null, note: 'Referencia lógica al usuario que anuló el registro. Sin FK física: replica el patrón de personas.usuario_id (ADR-002 §3.H)']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
-    asignacion_laboral_id
     (asignacion_laboral_id, fecha_fin, anulado_en) [note: 'Optimiza la búsqueda del sueldo activo no anulado de la asignación']
   }
 

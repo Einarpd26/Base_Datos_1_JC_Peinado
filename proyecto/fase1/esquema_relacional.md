@@ -18,6 +18,8 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 
 ## 1. Definición Formal de Relaciones
 
+> Todas las relaciones residen en el esquema PostgreSQL `rrhh`. Las claves son `bigint` (identidad), salvo las referencias lógicas a usuarios del sistema (`personas.usuario_id`, `compensaciones.anulado_por`), que son `uuid`.
+
 ### Bloque: Estructura Organizacional
 
 1. **UNIDADES_ADMINISTRATIVAS**  
@@ -91,7 +93,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 7. **PERSONAS**  
    `PERSONAS(`  
    &nbsp;&nbsp;&nbsp;&nbsp;`id {PK},`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`usuario_id [NULL] {AK},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`usuario_id [NULL] {AK} (uuid, referencia lógica sin FK física),`  
    &nbsp;&nbsp;&nbsp;&nbsp;`primer_nombre,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`segundo_nombre [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`apellido_paterno,`  
@@ -117,7 +119,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
    `)`  
-   *Restricción de unicidad compuesta:* `{AK(tipo_documento_identidad, nro_documento, ci_complemento)}`
+   *Restricción de unicidad compuesta:* `{AK(tipo_documento_identidad, nro_documento, ci_complemento)}` con `NULLS NOT DISTINCT` (PostgreSQL 15+, ADR-001), de modo que dos documentos sin complemento no se dupliquen.
 
 8. **PERSONAS_DOCUMENTOS**  
    `PERSONAS_DOCUMENTOS(`  
@@ -125,8 +127,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`persona_id {FK → PERSONAS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`nombre_archivo,`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`storage_path,`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`url,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`storage_path {AK},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
    `)`
 
@@ -163,8 +164,11 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
     &nbsp;&nbsp;&nbsp;&nbsp;`fecha_inicio,`  
     &nbsp;&nbsp;&nbsp;&nbsp;`fecha_fin [NULL],`  
     &nbsp;&nbsp;&nbsp;&nbsp;`motivo_cambio [NULL],`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`anulado_en [NULL],`  
+    &nbsp;&nbsp;&nbsp;&nbsp;`anulado_por [NULL] (uuid, referencia lógica sin FK física),`  
     &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
-    `)`
+    `)`  
+    *Restricciones:* `UNIQUE(asignacion_laboral_id) WHERE fecha_fin IS NULL AND anulado_en IS NULL` (índice único parcial) y `CHECK ((anulado_en IS NULL) = (anulado_por IS NULL))` (ADR-002 §3.H, §5).
 
 ---
 
