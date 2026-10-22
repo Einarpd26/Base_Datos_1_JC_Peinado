@@ -112,7 +112,7 @@ create table rrhh.personas (
   emergencia_parentesco    text,
   created_at               timestamptz not null default now(),
   updated_at               timestamptz not null default now(),
-  constraint personas_documento_key
+  constraint personas_identidad_unique
     unique nulls not distinct (tipo_documento_identidad, nro_documento, ci_complemento)
 );
 
