@@ -113,7 +113,13 @@ create table rrhh.personas (
   created_at               timestamptz not null default now(),
   updated_at               timestamptz not null default now(),
   constraint personas_identidad_unique
-    unique nulls not distinct (tipo_documento_identidad, nro_documento, ci_complemento)
+    unique nulls not distinct (tipo_documento_identidad, nro_documento, ci_complemento),
+  -- el UNIQUE no valida contenido: sin esto '123' y '123 ' (o NULL y '') serían documentos distintos
+  constraint personas_nro_documento_limpio_chk
+    check (nro_documento <> '' and nro_documento = btrim(nro_documento)),
+  constraint personas_ci_complemento_limpio_chk
+    check (ci_complemento is null
+           or (ci_complemento <> '' and ci_complemento = btrim(ci_complemento) and ci_complemento = upper(ci_complemento)))
 );
 
 create table rrhh.personas_documentos (
