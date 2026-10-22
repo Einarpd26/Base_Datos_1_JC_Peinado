@@ -188,10 +188,10 @@ Table personas {
   tipo_documento_identidad tipo_documento_identidad_enum [not null, default: 'ci', note: 'ci, carnet_extranjeria, pasaporte']
   nro_documento text [not null, note: 'Número de documento de identidad oficial']
   ci_complemento text [null, note: 'Complemento alfanumérico SEGIP (ej. 1A)']
-  ci_expedicion ci_expedicion_enum [not null, default: 'SC', note: 'Departamento emisor (SC, LP, CB, etc.) o EXT para extranjeros']
+  ci_expedicion ci_expedicion_enum [null, note: 'Opcional (ya no es obligatoria en Bolivia) y sin default para no registrar datos falsos. Departamento emisor (SC, LP, CB, etc.) o EXT']
   nacionalidad text [not null, default: 'boliviana', note: 'País de origen del colaborador']
   fecha_nacimiento date
-  genero genero_enum
+  genero genero_enum [not null]
   nombre_completo text [note: 'Atributo calculado persistido (GENERATED STORED)']
   celular text
   celular_alternativo text

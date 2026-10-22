@@ -125,7 +125,7 @@ Para mitigar este riesgo de forma conceptual y agnóstica al motor:
    * Se desacopla el identificador nacional mediante `tipo_documento_identidad` (`ci`, `carnet_extranjeria`, `pasaporte`).
    * Se renombra el identificador a `nro_documento varchar(20)` para dar cabida a formatos alfanuméricos de pasaportes y documentos extranjeros.
    * Se conserva `ci_complemento varchar(10)` (nullable) exclusivo para desempates del SEGIP en Bolivia.
-   * Se incorpora `ci_expedicion` parametrizado con los 9 departamentos de Bolivia (`SC`, `LP`, `CB`, `OR`, `PT`, `TJ`, `CH`, `BE`, `PD`) y el código oficial `EXT` (*Extranjero*).
+   * Se incorpora `ci_expedicion` parametrizado con los 9 departamentos de Bolivia (`SC`, `LP`, `CB`, `OR`, `PT`, `TJ`, `CH`, `BE`, `PD`) y el código oficial `EXT` (*Extranjero*). **Enmienda (2026-10-20):** el atributo es opcional (`NULL`) y no tiene valor por defecto: la expedición ya no es obligatoria en Bolivia y un default (`'SC'`) fabricaría datos falsos.
    * Se agrega `nacionalidad varchar(50)` con valor por defecto `'boliviana'`.
    * La clave alternativa de unicidad se refuerza a nivel compuesto:
      $$\text{UNIQUE NULLS NOT DISTINCT (tipo\_documento\_identidad, nro\_documento, ci\_complemento)}$$

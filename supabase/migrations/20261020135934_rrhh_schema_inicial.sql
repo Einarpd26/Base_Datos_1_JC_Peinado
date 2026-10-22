@@ -3,7 +3,7 @@
 -- Fuente: ADR-001, ADR-002 (incl. §3.H), proyecto/fase1/diagrama.dbml
 -- Requiere PostgreSQL 15+ (UNIQUE NULLS NOT DISTINCT)
 -- Texto como text; dominios cerrados modelados con text + CHECK (sin tipos enum)
--- Fuera de alcance (segunda migración): turnos, marcaciones (ADR-003)
+-- Fuera de dominio: turnos y control de asistencia (ADR-003 descartado)
 -- ============================================================
 
 create schema if not exists rrhh;
@@ -87,11 +87,11 @@ create table rrhh.personas (
     check (tipo_documento_identidad in ('ci', 'carnet_extranjeria', 'pasaporte')),
   nro_documento            text not null,
   ci_complemento           text,
-  ci_expedicion            text not null default 'SC'
+  ci_expedicion            text
     check (ci_expedicion in ('SC', 'LP', 'CB', 'OR', 'PT', 'TJ', 'CH', 'BE', 'PD', 'EXT')),
   nacionalidad             text not null default 'boliviana',
   fecha_nacimiento         date,
-  genero                   text
+  genero                   text not null
     check (genero in ('M', 'F', 'otro')),
   nombre_completo          text generated always as (
     primer_nombre

@@ -101,10 +101,10 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_documento_identidad,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`nro_documento,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`ci_complemento [NULL],`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`ci_expedicion,`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`ci_expedicion [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`nacionalidad,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_nacimiento [NULL],`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`genero [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`genero,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`nombre_completo [DERIVADO],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`celular [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`celular_alternativo [NULL],`  
