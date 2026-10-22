@@ -140,7 +140,7 @@ create index personas_documentos_persona_idx on rrhh.personas_documentos (person
 create table rrhh.asignaciones_laborales (
   id                bigint generated always as identity primary key,
   persona_id        bigint not null
-    references rrhh.personas (id) on delete cascade,
+    references rrhh.personas (id) on delete restrict,
   cargo_id          bigint not null
     references rrhh.cargos (id) on delete restrict,
   sucursal_id       bigint not null

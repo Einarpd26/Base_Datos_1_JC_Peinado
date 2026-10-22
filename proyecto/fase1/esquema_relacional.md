@@ -178,7 +178,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 * `AREAS.departamento_id` $\rightarrow$ `ON DELETE CASCADE` (si se elimina un departamento, se eliminan sus áreas).
 * `CARGOS.tipo_cargo_id` $\rightarrow$ `ON DELETE RESTRICT`.
 * `PERSONAS_DOCUMENTOS.persona_id` $\rightarrow$ `ON DELETE CASCADE` (si se elimina el colaborador, se depuran sus documentos).
-* `ASIGNACIONES_LABORALES.persona_id` $\rightarrow$ `ON DELETE CASCADE`.
+* `ASIGNACIONES_LABORALES.persona_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar una persona con historial laboral; la baja se registra cerrando la asignación con `fecha_fin`).
 * `ASIGNACIONES_LABORALES.cargo_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar un cargo que ya fue ejercido por alguien).
 * `ASIGNACIONES_LABORALES.sucursal_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar una sede física asignada a contratos).
 * `ASIGNACIONES_LABORALES.departamento_id` $\rightarrow$ `ON DELETE RESTRICT`.
