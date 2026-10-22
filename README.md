@@ -38,7 +38,7 @@ Diseño e implementación integral de la base de datos relacional para el depart
 * **Decisiones de Arquitectura (ADRs):**
   * [ADR-001: Modelado Organizacional y Desnormalización Justificada](./proyecto/adr/001-estructura-organizacional.md)
   * [ADR-002: Desacoplamiento de Compensaciones, Sucursales y Modalidades Contractuales](./proyecto/adr/002-desacoplamiento-compensaciones-y-sucursales.md)
-  * [ADR-003: Modelado de Turnos, Horarios y Control de Asistencia](./proyecto/adr/003-turnos-y-control-asistencia.md)
+  * [ADR-003: Modelado de Turnos, Horarios y Control de Asistencia](./proyecto/adr/003-turnos-y-control-asistencia.md) *(descartado: fuera del dominio del sistema)*
 * **Fase 1 — Modelado Conceptual y Lógico Formal:**
   * [Diagrama DBML](./proyecto/fase1/diagrama.dbml) y archivo [diagrama.dbdiagram](./proyecto/fase1/diagrama.dbdiagram) (renderizable en [dbdiagram.io](https://dbdiagram.io/))
   * [Esquema relacional formal](./proyecto/fase1/esquema_relacional.md)

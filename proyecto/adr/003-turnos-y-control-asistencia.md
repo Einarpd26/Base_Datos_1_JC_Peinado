@@ -1,11 +1,12 @@
 # ADR-003: Modelado de Turnos, Horarios y Control de Asistencia
 
-* **Estado:** Aceptado
+* **Estado:** Descartado (fuera del dominio del sistema)
 * **Fecha:** 2026-09-10
 * **Dominio:** Tiempo y Asistencia (*Time & Attendance*) — Fábrica de Caramelos Watts Casal S.R.L.
 * **Contexto Académico:** INF-312 Base de Datos I (UAGRM)
 * **Autor:** Einar Padilla Delgadillo
 * **Extiende:** [ADR-001](001-estructura-organizacional.md) y [ADR-002](002-desacoplamiento-compensaciones-y-sucursales.md).
+* **Enmienda (2026-10-20):** Tras consultar con el docente, el control de turnos y asistencia **sale del dominio** del sistema. Este ADR se conserva solo como registro histórico del análisis: sus entidades (`turnos`, `marcaciones`, `cargos.turno_id`) **no se implementan** y ninguna migración las incluye.
 
 ---
 

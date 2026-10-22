@@ -24,8 +24,7 @@ En el diseño fundacional plasmado en el [ADR-001](001-estructura-organizacional
    Conviven colaboradores con dedicación a tiempo completo, medio tiempo (pasantes y personal de apoyo) y modalidades presenciales vs. remotas o híbridas. Vincular estas condiciones al puesto funcional duplicaría innecesariamente los cargos en el catálogo.
 
 4. **Compatibilidad con Módulos Transaccionales Futuros:**  
-   El modelo debe proyectarse de manera natural para soportar tres extensiones sin requerir refactorizaciones destructivas de esquema:
-   * **Control de Tiempo y Asistencia:** Fichajes vinculados a sedes físicas o rutas móviles según la modalidad contractual.
+   El modelo debe proyectarse de manera natural para soportar dos extensiones sin requerir refactorizaciones destructivas de esquema (el control de tiempo y asistencia quedó fuera del dominio, ver ADR-003):
    * **Gestión de Ausencias y Licencias:** Permisos, bajas y vacaciones por colaborador.
    * **Liquidación de Nómina:** Procesamiento masivo por calendarios (fijos mensuales vs. comisionistas quincenales), integrando haberes fijos pactados con remuneraciones variables (comisiones por ventas).
 
@@ -111,7 +110,7 @@ Se integran las dimensiones de jornada laboral y presencialidad dentro de `asign
 * **Carga Horaria (`tipo_jornada`):**  
   Distingue entre `tiempo_completo` (jornada ordinaria de 40 a 48 hrs semanales según normativa), `medio_tiempo` (20 a 24 hrs semanales, típico de pasantías o turnos reducidos) y `por_horas` (esquemas de consultoría o apoyo temporal).
 * **Modalidad de Asistencia (`modalidad_trabajo`):**  
-  Modela la presencialidad: `presencial` (oficina central o planta industrial), `remoto` e `hibrido`. Esto prepara la base para las reglas de validación en el futuro módulo de Control de Asistencia (discriminando qué colaboradores deben registrar marcaciones físicas en biométricos vs. aplicativos móviles).
+  Modela la presencialidad: `presencial` (oficina central o planta industrial), `remoto` e `hibrido`. Describe la presencialidad contractual del colaborador (el control de asistencia quedó fuera del dominio del sistema, ver ADR-003).
 
 ### H. Anulación Lógica de Registros de Compensación Erróneos (Soft Delete Auditado)
 
