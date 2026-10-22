@@ -170,6 +170,10 @@ create index asignaciones_persona_fin_idx  on rrhh.asignaciones_laborales (perso
 create index asignaciones_cargo_idx        on rrhh.asignaciones_laborales (cargo_id);
 create index asignaciones_departamento_idx on rrhh.asignaciones_laborales (departamento_id);
 create index asignaciones_area_idx         on rrhh.asignaciones_laborales (area_id);
+-- A lo sumo una asignación vigente por persona y tipo de relación (dependiente + freelance a la vez sí es válido)
+create unique index asignaciones_vigente_uidx
+  on rrhh.asignaciones_laborales (persona_id, tipo_relacion)
+  where fecha_fin is null;
 
 -- ------------------------------------------------------------
 -- 5. Compensaciones (historial económico)

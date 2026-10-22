@@ -152,7 +152,8 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`estado,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
-   `)`
+   `)`  
+   *Restricciones:* `UNIQUE(persona_id, tipo_relacion) WHERE fecha_fin IS NULL` (índice único parcial: una asignación vigente por persona y tipo de relación) y `CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)`.
 
 10. **COMPENSACIONES**  
     `COMPENSACIONES(`  

@@ -252,6 +252,7 @@ Table asignaciones_laborales {
   indexes {
     sucursal_id
     (persona_id, fecha_fin) [note: 'Optimiza la búsqueda de la asignación laboral activa']
+    (persona_id, tipo_relacion) [unique, note: 'Índice único parcial: WHERE fecha_fin IS NULL (una asignación vigente por persona y tipo de relación)']
   }
 
   Note: '''
