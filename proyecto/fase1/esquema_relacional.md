@@ -119,7 +119,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
    `)`  
-   *Restricción de unicidad compuesta:* `{AK(tipo_documento_identidad, nro_documento, ci_complemento)}` con `NULLS NOT DISTINCT` (PostgreSQL 15+, ADR-001), de modo que dos documentos sin complemento no se dupliquen.
+   *Restricción de unicidad compuesta:* `{AK(tipo_documento_identidad, nro_documento, ci_complemento)}` con `NULLS NOT DISTINCT` (PostgreSQL 15+, ADR-001), de modo que dos documentos sin complemento no se dupliquen. Además: `CHECK` de limpieza (`nro_documento` y `ci_complemento` sin vacíos ni espacios en los bordes; complemento en mayúsculas) y `CHECK` de coherencia (`tipo_documento_identidad = 'ci'` o `ci_complemento` y `ci_expedicion` nulos).
 
 8. **PERSONAS_DOCUMENTOS**  
    `PERSONAS_DOCUMENTOS(`  
@@ -149,11 +149,13 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`frecuencia_pago,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_inicio,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`fecha_fin [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`motivo_fin [NULL],`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`nota_fin [NULL],`  
    &nbsp;&nbsp;&nbsp;&nbsp;`estado,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
    `)`  
-   *Restricciones:* `UNIQUE(persona_id, tipo_relacion) WHERE fecha_fin IS NULL` (índice único parcial: una asignación vigente por persona y tipo de relación) y `CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)`.
+   *Restricciones:* `UNIQUE(persona_id, tipo_relacion) WHERE fecha_fin IS NULL` (índice único parcial: una asignación vigente por persona y tipo de relación) `CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)` y `CHECK (motivo_fin IS NULL OR fecha_fin IS NOT NULL)`. `motivo_fin` es un dominio cerrado (renuncia, despido, fin_contrato, jubilacion, mutuo_acuerdo, abandono, otro). `nota_fin` solo existe con `motivo_fin`, es obligatoria si el motivo es `otro` y no admite vacíos ni espacios en los bordes.
 
 10. **COMPENSACIONES**  
     `COMPENSACIONES(`  

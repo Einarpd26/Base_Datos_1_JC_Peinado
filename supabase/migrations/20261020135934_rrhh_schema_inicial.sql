@@ -119,7 +119,10 @@ create table rrhh.personas (
     check (nro_documento <> '' and nro_documento = btrim(nro_documento)),
   constraint personas_ci_complemento_limpio_chk
     check (ci_complemento is null
-           or (ci_complemento <> '' and ci_complemento = btrim(ci_complemento) and ci_complemento = upper(ci_complemento)))
+           or (ci_complemento <> '' and ci_complemento = btrim(ci_complemento) and ci_complemento = upper(ci_complemento))),
+  -- complemento SEGIP y expedición solo existen en el CI; un pasaporte o carnet de extranjería no los tiene
+  constraint personas_ci_campos_coherencia_chk
+    check (tipo_documento_identidad = 'ci' or (ci_complemento is null and ci_expedicion is null))
 );
 
 create table rrhh.personas_documentos (
@@ -159,11 +162,21 @@ create table rrhh.asignaciones_laborales (
     check (frecuencia_pago in ('mensual', 'quincenal')),
   fecha_inicio      date not null,
   fecha_fin         date,
+  motivo_fin        text
+    check (motivo_fin in ('renuncia', 'despido', 'fin_contrato', 'jubilacion', 'mutuo_acuerdo', 'abandono', 'otro')),
+  nota_fin          text,
   estado            text not null default 'activo'
     check (estado in ('activo', 'inactivo')),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
-  constraint asignaciones_fechas_chk check (fecha_fin is null or fecha_fin >= fecha_inicio)
+  constraint asignaciones_fechas_chk check (fecha_fin is null or fecha_fin >= fecha_inicio),
+  -- el motivo de fin solo tiene sentido si la asignación tiene fecha de fin
+  constraint asignaciones_motivo_fin_chk check (motivo_fin is null or fecha_fin is not null),
+  -- la nota explica el motivo: no existe sin motivo, es obligatoria si el motivo es 'otro' y llega limpia
+  constraint asignaciones_nota_fin_chk check (
+    (nota_fin is null or (nota_fin <> '' and nota_fin = btrim(nota_fin) and motivo_fin is not null))
+    and (motivo_fin is distinct from 'otro' or nota_fin is not null)
+  )
 );
 create index asignaciones_sucursal_idx     on rrhh.asignaciones_laborales (sucursal_id);
 create index asignaciones_persona_fin_idx  on rrhh.asignaciones_laborales (persona_id, fecha_fin);
@@ -268,7 +281,41 @@ create trigger compensaciones_vigencia_chk
   for each row execute function rrhh.check_compensacion_vigencia();
 
 -- ------------------------------------------------------------
--- 7. Seguridad: RLS activo, sin políticas ni grants a anon/authenticated.
+-- 7. Diccionario de datos (solo columnas cuyo significado no es obvio)
+-- ------------------------------------------------------------
+comment on column rrhh.personas.usuario_id is
+  'Vínculo lógico opcional con auth.users. Sin FK física (ADR-002 §3.H).';
+comment on column rrhh.personas.nro_documento is
+  'Número del documento de identidad, sin espacios en los bordes. Junto con el tipo y el complemento identifica a la persona.';
+comment on column rrhh.personas.ci_complemento is
+  'Complemento alfanumérico SEGIP del CI (ej. 1A), en mayúsculas. Nulo si no existe o el documento no es CI.';
+comment on column rrhh.personas.ci_expedicion is
+  'Departamento emisor del CI (o EXT). Opcional y sin default: ya no es obligatorio en Bolivia y un valor por defecto sería un dato falso.';
+comment on column rrhh.personas.nombre_completo is
+  'Columna generada y persistida a partir de nombres y apellidos. No se escribe.';
+comment on column rrhh.personas_documentos.storage_path is
+  'Ruta relativa dentro del bucket. La URL (firmada o pública) se resuelve en runtime; no se guarda.';
+comment on column rrhh.asignaciones_laborales.departamento_id is
+  'Obligatorio aunque haya área: desnormalización intencional (ADR-001) que evita joins con coalescencia en consultas por departamento.';
+comment on column rrhh.asignaciones_laborales.area_id is
+  'Opcional. Si existe debe pertenecer a departamento_id (lo valida el trigger asignaciones_area_departamento_chk).';
+comment on column rrhh.asignaciones_laborales.fecha_fin is
+  'Nula mientras la asignación está vigente. Es el dato confiable de vigencia: estado no se recalcula solo.';
+comment on column rrhh.asignaciones_laborales.motivo_fin is
+  'Por qué terminó la relación (lista cerrada). Solo puede existir si hay fecha_fin.';
+comment on column rrhh.asignaciones_laborales.nota_fin is
+  'Detalle libre del motivo de fin. Obligatoria cuando motivo_fin es otro; no puede existir sin motivo_fin.';
+comment on column rrhh.compensaciones.sueldo_base is
+  'Salario contractual pactado recurrente (fijo o piso garantizado). Las comisiones se procesan en nómina.';
+comment on column rrhh.compensaciones.fecha_fin is
+  'Cierre real de vigencia del paquete salarial. Nula si es la compensación vigente.';
+comment on column rrhh.compensaciones.anulado_en is
+  'Anulación lógica: no nula si el registro se cargó por error y no representa un hecho salarial (ADR-002 §3.H).';
+comment on column rrhh.compensaciones.anulado_por is
+  'Usuario que anuló el registro. Referencia lógica a auth.users, sin FK física. Nulo si y solo si anulado_en es nulo.';
+
+-- ------------------------------------------------------------
+-- 8. Seguridad: RLS activo, sin políticas ni grants a anon/authenticated.
 --    Solo service_role (backend) accede hasta definir políticas.
 -- ------------------------------------------------------------
 alter table rrhh.unidades_administrativas enable row level security;

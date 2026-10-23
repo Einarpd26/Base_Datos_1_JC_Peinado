@@ -143,6 +143,7 @@ Table personas {
     `tipo_cuenta in ('ahorro', 'corriente')` [name: 'personas_tipo_cuenta_check']
     `nro_documento <> '' and nro_documento = btrim(nro_documento)` [name: 'personas_nro_documento_limpio_chk']
     `ci_complemento is null or (ci_complemento <> '' and ci_complemento = btrim(ci_complemento) and ci_complemento = upper(ci_complemento))` [name: 'personas_ci_complemento_limpio_chk']
+    `tipo_documento_identidad = 'ci' or (ci_complemento is null and ci_expedicion is null)` [name: 'personas_ci_campos_coherencia_chk']
   }
 
   Note: 'Datos biológicos, civiles y de contacto de la persona física (desacoplada de lo laboral).'
@@ -184,6 +185,8 @@ Table asignaciones_laborales {
   frecuencia_pago text [not null, default: 'mensual', note: 'Periodicidad de liquidación (Pay Group: mensual fijos vs quincenal comisionistas)']
   fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sede']
   fecha_fin date [null, note: 'Nulo si es la asignación vigente actualmente']
+  motivo_fin text [null, note: 'Por qué terminó la relación: renuncia, despido, fin_contrato, jubilacion, mutuo_acuerdo, abandono, otro. Solo con fecha_fin']
+  nota_fin text [null, note: 'Detalle libre del motivo de fin. Obligatoria si motivo_fin = otro; no existe sin motivo_fin']
   estado text [not null, default: 'activo', note: 'activo, inactivo']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
@@ -201,6 +204,9 @@ Table asignaciones_laborales {
     `frecuencia_pago in ('mensual', 'quincenal')` [name: 'asignaciones_frecuencia_pago_check']
     `estado in ('activo', 'inactivo')` [name: 'asignaciones_estado_check']
     `fecha_fin is null or fecha_fin >= fecha_inicio` [name: 'asignaciones_fechas_chk']
+    `motivo_fin in ('renuncia', 'despido', 'fin_contrato', 'jubilacion', 'mutuo_acuerdo', 'abandono', 'otro')` [name: 'asignaciones_laborales_motivo_fin_check']
+    `motivo_fin is null or fecha_fin is not null` [name: 'asignaciones_motivo_fin_chk']
+    `(nota_fin is null or (nota_fin <> '' and nota_fin = btrim(nota_fin) and motivo_fin is not null)) and (motivo_fin is distinct from 'otro' or nota_fin is not null)` [name: 'asignaciones_nota_fin_chk']
   }
 
   Note: '''
