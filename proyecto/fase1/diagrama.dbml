@@ -16,82 +16,8 @@ Project rrhh_caramelos_watts {
     - Sedes Físicas: Sucursales independientes de la jerarquía funcional
     - Desacoplamiento: Persona (Civil) vs Cargo (Perfil) vs Asignación Laboral (Placement) vs Compensaciones (Sueldo)
     - Desnormalización intencionada justificada de area_id y departamento_id en asignaciones_laborales
+    - Dominios cerrados modelados como text + CHECK (sin tipos enum); los CHECK se declaran en el bloque checks de cada tabla
   '''
-}
-
-// ------------------------------------------------------------
-// ENUMS DE DOMINIO
-// ------------------------------------------------------------
-
-enum tipo_documento_identidad_enum {
-  ci
-  carnet_extranjeria
-  pasaporte
-}
-
-enum ci_expedicion_enum {
-  SC
-  LP
-  CB
-  OR
-  PT
-  TJ
-  CH
-  BE
-  PD
-  EXT
-}
-
-enum genero_enum {
-  M
-  F
-  otro
-}
-
-enum tipo_cuenta_enum {
-  ahorro
-  corriente
-}
-
-enum tipo_relacion_enum {
-  dependiente
-  freelance
-  contrato_servicio
-  pasantia
-}
-
-enum estado_asignacion_enum {
-  activo
-  inactivo
-}
-
-enum frecuencia_pago_enum {
-  mensual
-  quincenal
-}
-
-enum tipo_pago_enum {
-  fijo
-  comisionista
-  mixto
-}
-
-enum tipo_jornada_enum {
-  tiempo_completo
-  medio_tiempo
-  por_horas
-}
-
-enum modalidad_trabajo_enum {
-  presencial
-  remoto
-  hibrido
-}
-
-enum tipo_documento_enum {
-  cv
-  contrato
-  otro
 }
 
 // ------------------------------------------------------------
@@ -185,13 +111,13 @@ Table personas {
   segundo_nombre text
   apellido_paterno text [not null]
   apellido_materno text
-  tipo_documento_identidad tipo_documento_identidad_enum [not null, default: 'ci', note: 'ci, carnet_extranjeria, pasaporte']
+  tipo_documento_identidad text [not null, default: 'ci', note: 'ci, carnet_extranjeria, pasaporte']
   nro_documento text [not null, note: 'Número de documento de identidad oficial']
   ci_complemento text [null, note: 'Complemento alfanumérico SEGIP (ej. 1A)']
-  ci_expedicion ci_expedicion_enum [null, note: 'Opcional (ya no es obligatoria en Bolivia) y sin default para no registrar datos falsos. Departamento emisor (SC, LP, CB, etc.) o EXT']
+  ci_expedicion text [null, note: 'Opcional (ya no es obligatoria en Bolivia) y sin default para no registrar datos falsos. Departamento emisor (SC, LP, CB, etc.) o EXT']
   nacionalidad text [not null, default: 'boliviana', note: 'País de origen del colaborador']
   fecha_nacimiento date
-  genero genero_enum [not null]
+  genero text [not null, note: 'M, F u otro']
   nombre_completo text [note: 'Atributo calculado persistido (GENERATED STORED)']
   celular text
   celular_alternativo text
@@ -199,7 +125,7 @@ Table personas {
   direccion text
   banco text
   nro_cuenta text
-  tipo_cuenta tipo_cuenta_enum
+  tipo_cuenta text [null, note: 'ahorro, corriente']
   emergencia_nombre text
   emergencia_celular text
   emergencia_parentesco text
@@ -207,7 +133,16 @@ Table personas {
   updated_at timestamptz [default: `now()`]
 
   indexes {
-    (tipo_documento_identidad, nro_documento, ci_complemento) [unique, note: 'Garantiza unicidad de documento por tipo']
+    (tipo_documento_identidad, nro_documento, ci_complemento) [unique, name: 'personas_identidad_unique', note: 'Garantiza unicidad de documento por tipo. En SQL es UNIQUE NULLS NOT DISTINCT: el complemento nulo cuenta como un valor']
+  }
+
+  checks {
+    `tipo_documento_identidad in ('ci', 'carnet_extranjeria', 'pasaporte')` [name: 'personas_tipo_documento_identidad_check']
+    `ci_expedicion in ('SC', 'LP', 'CB', 'OR', 'PT', 'TJ', 'CH', 'BE', 'PD', 'EXT')` [name: 'personas_ci_expedicion_check']
+    `genero in ('M', 'F', 'otro')` [name: 'personas_genero_check']
+    `tipo_cuenta in ('ahorro', 'corriente')` [name: 'personas_tipo_cuenta_check']
+    `nro_documento <> '' and nro_documento = btrim(nro_documento)` [name: 'personas_nro_documento_limpio_chk']
+    `ci_complemento is null or (ci_complemento <> '' and ci_complemento = btrim(ci_complemento) and ci_complemento = upper(ci_complemento))` [name: 'personas_ci_complemento_limpio_chk']
   }
 
   Note: 'Datos biológicos, civiles y de contacto de la persona física (desacoplada de lo laboral).'
@@ -216,13 +151,17 @@ Table personas {
 Table personas_documentos {
   id bigserial [pk]
   persona_id bigint [not null, ref: > personas.id]
-  tipo tipo_documento_enum [not null]
+  tipo text [not null, note: 'cv, contrato, otro']
   nombre_archivo text [not null]
   storage_path text [not null, unique, note: 'Ruta relativa al bucket. La URL (firmada o pública) se resuelve en runtime; no se persiste']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
     (persona_id, created_at)
+  }
+
+  checks {
+    `tipo in ('cv', 'contrato', 'otro')` [name: 'personas_documentos_tipo_check']
   }
 
   Note: 'Expediente digital de respaldos (CV, títulos, contratos firmados).'
@@ -239,20 +178,29 @@ Table asignaciones_laborales {
   sucursal_id bigint [not null, ref: > sucursales.id, note: 'Sede o centro físico de trabajo asignado']
   departamento_id bigint [not null, ref: > departamentos.id, note: 'Obligatorio: departamento de pertenencia según ADR-001']
   area_id bigint [null, ref: > areas.id, note: 'Opcional: nulo cuando depende directo de jefatura departamental']
-  tipo_relacion tipo_relacion_enum [not null, default: 'dependiente']
-  tipo_jornada tipo_jornada_enum [not null, default: 'tiempo_completo', note: 'Carga horaria: tiempo_completo (40-48h/sem), medio_tiempo (20-24h/sem), por_horas']
-  modalidad_trabajo modalidad_trabajo_enum [not null, default: 'presencial', note: 'Presencialidad: presencial, remoto, hibrido']
-  frecuencia_pago frecuencia_pago_enum [not null, default: 'mensual', note: 'Periodicidad de liquidación (Pay Group: mensual fijos vs quincenal comisionistas)']
+  tipo_relacion text [not null, default: 'dependiente', note: 'dependiente, freelance, contrato_servicio, pasantia']
+  tipo_jornada text [not null, default: 'tiempo_completo', note: 'Carga horaria: tiempo_completo (40-48h/sem), medio_tiempo (20-24h/sem), por_horas']
+  modalidad_trabajo text [not null, default: 'presencial', note: 'Presencialidad: presencial, remoto, hibrido']
+  frecuencia_pago text [not null, default: 'mensual', note: 'Periodicidad de liquidación (Pay Group: mensual fijos vs quincenal comisionistas)']
   fecha_inicio date [not null, note: 'Inicio de vigencia de este cargo/sede']
   fecha_fin date [null, note: 'Nulo si es la asignación vigente actualmente']
-  estado estado_asignacion_enum [not null, default: 'activo']
+  estado text [not null, default: 'activo', note: 'activo, inactivo']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
 
   indexes {
     sucursal_id
     (persona_id, fecha_fin) [note: 'Optimiza la búsqueda de la asignación laboral activa']
-    (persona_id, tipo_relacion) [unique, note: 'Índice único parcial: WHERE fecha_fin IS NULL (una asignación vigente por persona y tipo de relación)']
+    (persona_id, tipo_relacion) [unique, note: 'En SQL es un índice único parcial: WHERE fecha_fin IS NULL (una asignación vigente por persona y tipo de relación)']
+  }
+
+  checks {
+    `tipo_relacion in ('dependiente', 'freelance', 'contrato_servicio', 'pasantia')` [name: 'asignaciones_tipo_relacion_check']
+    `tipo_jornada in ('tiempo_completo', 'medio_tiempo', 'por_horas')` [name: 'asignaciones_tipo_jornada_check']
+    `modalidad_trabajo in ('presencial', 'remoto', 'hibrido')` [name: 'asignaciones_modalidad_trabajo_check']
+    `frecuencia_pago in ('mensual', 'quincenal')` [name: 'asignaciones_frecuencia_pago_check']
+    `estado in ('activo', 'inactivo')` [name: 'asignaciones_estado_check']
+    `fecha_fin is null or fecha_fin >= fecha_inicio` [name: 'asignaciones_fechas_chk']
   }
 
   Note: '''
@@ -272,7 +220,7 @@ Table compensaciones {
   asignacion_laboral_id bigint [not null, ref: > asignaciones_laborales.id, note: 'Asignación contractual a la que pertenece esta remuneración']
   sueldo_base decimal(12,2) [not null, note: 'Salario contractual pactado recurrente (fijo o piso garantizado)']
   moneda text [not null, default: 'BOB', note: 'Código ISO de moneda (BOB por defecto)']
-  tipo_pago tipo_pago_enum [not null, default: 'fijo', note: 'Modalidad de cálculo: fijo, comisionista o mixto']
+  tipo_pago text [not null, default: 'fijo', note: 'Modalidad de cálculo: fijo, comisionista o mixto']
   fecha_inicio date [not null, note: 'Inicio de vigencia de este paquete salarial']
   fecha_fin date [null, note: 'Nulo si es la compensación vigente actualmente']
   motivo_cambio text [note: 'Ej. Ingreso inicial, Decreto Supremo de Incremento, Mérito']
@@ -282,6 +230,14 @@ Table compensaciones {
 
   indexes {
     (asignacion_laboral_id, fecha_fin, anulado_en) [note: 'Optimiza la búsqueda del sueldo activo no anulado de la asignación']
+  }
+
+  checks {
+    `tipo_pago in ('fijo', 'comisionista', 'mixto')` [name: 'compensaciones_tipo_pago_check']
+    `sueldo_base >= 0` [name: 'compensaciones_sueldo_chk']
+    `moneda ~ '^[A-Z]{3}$'` [name: 'compensaciones_moneda_chk']
+    `fecha_fin is null or fecha_fin >= fecha_inicio` [name: 'compensaciones_fechas_chk']
+    `(anulado_en is null) = (anulado_por is null)` [name: 'compensaciones_anulacion_chk']
   }
 
   Note: '''
