@@ -31,6 +31,10 @@ Table unidades_administrativas {
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
 
+  checks {
+    `nombre ~ '^\S(.*\S)?$'` [name: 'unidades_administrativas_nombre_check']
+  }
+
   Note: 'Nivel 1 de la jerarquía: divide las macro-unidades de la empresa.'
 }
 
@@ -41,6 +45,10 @@ Table departamentos {
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
+
+  checks {
+    `nombre ~ '^\S(.*\S)?$'` [name: 'departamentos_nombre_check']
+  }
 
   Note: 'Nivel 2 de la jerarquía: divisiones funcionales de la empresa.'
 }
@@ -58,6 +66,10 @@ Table areas {
     (id, departamento_id) [unique, note: 'Destino de la FK compuesta de asignaciones_laborales: ata el área a su departamento']
   }
 
+  checks {
+    `nombre ~ '^\S(.*\S)?$'` [name: 'areas_nombre_check']
+  }
+
   Note: 'Nivel 3 opcional de la jerarquía. Algunos departamentos no tienen áreas intermedias.'
 }
 
@@ -71,6 +83,11 @@ Table sucursales {
 
   indexes {
     (ciudad, nombre) [unique]
+  }
+
+  checks {
+    `nombre ~ '^\S(.*\S)?$'` [name: 'sucursales_nombre_check']
+    `ciudad ~ '^\S(.*\S)?$'` [name: 'sucursales_ciudad_check']
   }
 
   Note: 'Centros de trabajo y sedes operativas de la empresa a nivel nacional.'
@@ -87,6 +104,10 @@ Table tipos_cargo {
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
 
+  checks {
+    `nombre ~ '^\S(.*\S)?$'` [name: 'tipos_cargo_nombre_check']
+  }
+
   Note: 'Clasificación funcional macro para los cargos.'
 }
 
@@ -97,6 +118,10 @@ Table cargos {
   descripcion text
   activo boolean [not null, default: true]
   created_at timestamptz [default: `now()`]
+
+  checks {
+    `nombre ~ '^\S(.*\S)?$'` [name: 'cargos_nombre_check']
+  }
 
   Note: 'Catálogo de puestos desacoplado de la estructura departamental (según ADR-001).'
 }
@@ -142,9 +167,14 @@ Table personas {
     `ci_expedicion in ('SC', 'LP', 'CB', 'OR', 'PT', 'TJ', 'CH', 'BE', 'PD', 'EXT')` [name: 'personas_ci_expedicion_check']
     `genero in ('M', 'F', 'otro')` [name: 'personas_genero_check']
     `tipo_cuenta in ('ahorro', 'corriente')` [name: 'personas_tipo_cuenta_check']
-    `nro_documento <> '' and nro_documento = btrim(nro_documento)` [name: 'personas_nro_documento_limpio_chk']
-    `ci_complemento is null or (ci_complemento <> '' and ci_complemento = btrim(ci_complemento) and ci_complemento = upper(ci_complemento))` [name: 'personas_ci_complemento_limpio_chk']
+    `primer_nombre ~ '^\S(.*\S)?$'` [name: 'personas_primer_nombre_check']
+    `segundo_nombre ~ '^\S(.*\S)?$'` [name: 'personas_segundo_nombre_check']
+    `apellido_paterno ~ '^\S(.*\S)?$'` [name: 'personas_apellido_paterno_check']
+    `apellido_materno ~ '^\S(.*\S)?$'` [name: 'personas_apellido_materno_check']
+    `nro_documento ~ '^\S+$'` [name: 'personas_nro_documento_limpio_chk']
+    `ci_complemento is null or (ci_complemento ~ '^\S+$' and ci_complemento = upper(ci_complemento))` [name: 'personas_ci_complemento_limpio_chk']
     `tipo_documento_identidad = 'ci' or (ci_complemento is null and ci_expedicion is null)` [name: 'personas_ci_campos_coherencia_chk']
+    `(banco is null) = (nro_cuenta is null) and (tipo_cuenta is null or nro_cuenta is not null)` [name: 'personas_cuenta_bancaria_chk']
   }
 
   Note: 'Datos biológicos, civiles y de contacto de la persona física (desacoplada de lo laboral).'

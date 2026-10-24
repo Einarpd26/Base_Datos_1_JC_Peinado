@@ -119,7 +119,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
    `)`  
-   *Restricción de unicidad compuesta:* `{AK(tipo_documento_identidad, nro_documento, ci_complemento)}` con `NULLS NOT DISTINCT` (PostgreSQL 15+, ADR-001), de modo que dos documentos sin complemento no se dupliquen. Además: `CHECK` de limpieza (`nro_documento` y `ci_complemento` sin vacíos ni espacios en los bordes; complemento en mayúsculas) y `CHECK` de coherencia (`tipo_documento_identidad = 'ci'` o `ci_complemento` y `ci_expedicion` nulos).
+   *Restricción de unicidad compuesta:* `{AK(tipo_documento_identidad, nro_documento, ci_complemento)}` con `NULLS NOT DISTINCT` (PostgreSQL 15+, ADR-001), de modo que dos documentos sin complemento no se dupliquen. Además: `CHECK` de limpieza (`nro_documento` y `ci_complemento` sin ningún espacio en blanco, ni tabs ni saltos de línea; complemento en mayúsculas; nombres y apellidos sin vacíos ni espacios en los bordes), `CHECK` de coherencia (`tipo_documento_identidad = 'ci'` o `ci_complemento` y `ci_expedicion` nulos) y `CHECK` de datos bancarios (`banco` y `nro_cuenta` van juntos; `tipo_cuenta` no existe sin cuenta). Los nombres de los catálogos (unidades, departamentos, áreas, sucursales, tipos de cargo y cargos) también se validan sin vacíos ni espacios en los bordes.
 
 8. **PERSONAS_DOCUMENTOS**  
    `PERSONAS_DOCUMENTOS(`  
@@ -185,5 +185,5 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 * `ASIGNACIONES_LABORALES.cargo_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar un cargo que ya fue ejercido por alguien).
 * `ASIGNACIONES_LABORALES.sucursal_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar una sede física asignada a contratos).
 * `ASIGNACIONES_LABORALES.departamento_id` $\rightarrow$ `ON DELETE RESTRICT`.
-* `ASIGNACIONES_LABORALES.(area_id, departamento_id)` $\rightarrow$ `ON DELETE SET NULL (area_id)` (solo anula el área; el departamento se conserva).
+* `ASIGNACIONES_LABORALES.(area_id, departamento_id)` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar un área ya usada en asignaciones; se desactiva con `activo`).
 * `COMPENSACIONES.asignacion_laboral_id` $\rightarrow$ `ON DELETE RESTRICT`.

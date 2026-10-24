@@ -13,7 +13,8 @@ create schema if not exists rrhh;
 -- ------------------------------------------------------------
 create table rrhh.unidades_administrativas (
   id          bigint generated always as identity primary key,
-  nombre      text not null unique,
+  nombre      text not null unique
+    check (nombre ~ '^\S(.*\S)?$'),
   descripcion text,
   activo      boolean not null default true,
   created_at  timestamptz not null default now()
@@ -23,7 +24,8 @@ create table rrhh.departamentos (
   id                       bigint generated always as identity primary key,
   unidad_administrativa_id bigint not null
     references rrhh.unidades_administrativas (id) on delete restrict,
-  nombre                   text not null unique,
+  nombre                   text not null unique
+    check (nombre ~ '^\S(.*\S)?$'),
   descripcion              text,
   activo                   boolean not null default true,
   created_at               timestamptz not null default now()
@@ -34,7 +36,8 @@ create table rrhh.areas (
   id              bigint generated always as identity primary key,
   departamento_id bigint not null
     references rrhh.departamentos (id) on delete cascade,
-  nombre          text not null,
+  nombre          text not null
+    check (nombre ~ '^\S(.*\S)?$'),
   descripcion     text,
   activo          boolean not null default true,
   created_at      timestamptz not null default now(),
@@ -45,8 +48,10 @@ create table rrhh.areas (
 
 create table rrhh.sucursales (
   id         bigint generated always as identity primary key,
-  nombre     text not null,
-  ciudad     text not null,
+  nombre     text not null
+    check (nombre ~ '^\S(.*\S)?$'),
+  ciudad     text not null
+    check (ciudad ~ '^\S(.*\S)?$'),
   direccion  text,
   activo     boolean not null default true,
   created_at timestamptz not null default now(),
@@ -58,7 +63,8 @@ create table rrhh.sucursales (
 -- ------------------------------------------------------------
 create table rrhh.tipos_cargo (
   id          bigint generated always as identity primary key,
-  nombre      text not null unique,
+  nombre      text not null unique
+    check (nombre ~ '^\S(.*\S)?$'),
   descripcion text,
   activo      boolean not null default true,
   created_at  timestamptz not null default now()
@@ -68,7 +74,8 @@ create table rrhh.cargos (
   id            bigint generated always as identity primary key,
   tipo_cargo_id bigint not null
     references rrhh.tipos_cargo (id) on delete restrict,
-  nombre        text not null unique,
+  nombre        text not null unique
+    check (nombre ~ '^\S(.*\S)?$'),
   descripcion   text,
   activo        boolean not null default true,
   created_at    timestamptz not null default now()
@@ -81,10 +88,14 @@ create index cargos_tipo_cargo_idx on rrhh.cargos (tipo_cargo_id);
 create table rrhh.personas (
   id                       bigint generated always as identity primary key,
   usuario_id               uuid unique,  -- referencia lógica a auth.users, sin FK física (ADR-002 §3.H)
-  primer_nombre            text not null,
-  segundo_nombre           text,
-  apellido_paterno         text not null,
-  apellido_materno         text,
+  primer_nombre            text not null
+    check (primer_nombre ~ '^\S(.*\S)?$'),
+  segundo_nombre           text
+    check (segundo_nombre ~ '^\S(.*\S)?$'),
+  apellido_paterno         text not null
+    check (apellido_paterno ~ '^\S(.*\S)?$'),
+  apellido_materno         text
+    check (apellido_materno ~ '^\S(.*\S)?$'),
   tipo_documento_identidad text not null default 'ci'
     check (tipo_documento_identidad in ('ci', 'carnet_extranjeria', 'pasaporte')),
   nro_documento            text not null,
@@ -116,15 +127,19 @@ create table rrhh.personas (
   updated_at               timestamptz not null default now(),
   constraint personas_identidad_unique
     unique nulls not distinct (tipo_documento_identidad, nro_documento, ci_complemento),
-  -- el UNIQUE no valida contenido: sin esto '123' y '123 ' (o NULL y '') serían documentos distintos
+  -- el UNIQUE no valida contenido: sin esto '123' y '123 ' (o NULL y '') serían documentos distintos.
+  -- \S+ y no btrim: btrim solo quita espacios y dejaría pasar tabs o saltos de línea al copiar y pegar.
   constraint personas_nro_documento_limpio_chk
-    check (nro_documento <> '' and nro_documento = btrim(nro_documento)),
+    check (nro_documento ~ '^\S+$'),
   constraint personas_ci_complemento_limpio_chk
     check (ci_complemento is null
-           or (ci_complemento <> '' and ci_complemento = btrim(ci_complemento) and ci_complemento = upper(ci_complemento))),
+           or (ci_complemento ~ '^\S+$' and ci_complemento = upper(ci_complemento))),
   -- complemento SEGIP y expedición solo existen en el CI; un pasaporte o carnet de extranjería no los tiene
   constraint personas_ci_campos_coherencia_chk
-    check (tipo_documento_identidad = 'ci' or (ci_complemento is null and ci_expedicion is null))
+    check (tipo_documento_identidad = 'ci' or (ci_complemento is null and ci_expedicion is null)),
+  -- datos bancarios: banco y número van juntos, y el tipo de cuenta no existe sin cuenta
+  constraint personas_cuenta_bancaria_chk
+    check ((banco is null) = (nro_cuenta is null) and (tipo_cuenta is null or nro_cuenta is not null))
 );
 
 create table rrhh.personas_documentos (
@@ -174,7 +189,7 @@ create table rrhh.asignaciones_laborales (
   -- Cubre también el otro lado: mover un área de departamento falla mientras haya asignaciones que la usen.
   constraint asignaciones_area_departamento_fk
     foreign key (area_id, departamento_id) references rrhh.areas (id, departamento_id)
-    on delete set null (area_id),
+    on delete restrict,
   constraint asignaciones_fechas_chk check (fecha_fin is null or fecha_fin >= fecha_inicio),
   -- el motivo de fin solo tiene sentido si la asignación tiene fecha de fin
   constraint asignaciones_motivo_fin_chk check (motivo_fin is null or fecha_fin is not null),
@@ -330,7 +345,7 @@ create trigger compensaciones_historial_inmutable
 comment on column rrhh.personas.usuario_id is
   'Vínculo lógico opcional con auth.users. Sin FK física (ADR-002 §3.H).';
 comment on column rrhh.personas.nro_documento is
-  'Número del documento de identidad, sin espacios en los bordes. Junto con el tipo y el complemento identifica a la persona.';
+  'Número del documento de identidad, sin ningún espacio en blanco. Junto con el tipo y el complemento identifica a la persona.';
 comment on column rrhh.personas.ci_complemento is
   'Complemento alfanumérico SEGIP del CI (ej. 1A), en mayúsculas. Nulo si no existe o el documento no es CI.';
 comment on column rrhh.personas.ci_expedicion is
@@ -373,8 +388,16 @@ alter table rrhh.personas_documentos      enable row level security;
 alter table rrhh.asignaciones_laborales   enable row level security;
 alter table rrhh.compensaciones           enable row level security;
 
+-- Las funciones de trigger no deben ser ejecutables por PUBLIC (el privilegio se comprueba al crear el
+-- trigger, no al dispararlo, así que los triggers siguen funcionando).
+revoke execute on all functions in schema rrhh from public;
+
 grant usage on schema rrhh to service_role;
 grant all on all tables    in schema rrhh to service_role;
 grant all on all sequences in schema rrhh to service_role;
 alter default privileges in schema rrhh grant all on tables    to service_role;
 alter default privileges in schema rrhh grant all on sequences to service_role;
+-- Los objetos nuevos de rrhh nacen cerrados para anon y authenticated: olvidar un GRANT falla con
+-- "permission denied" en lugar de abrir datos.
+alter default privileges in schema rrhh revoke all on tables    from anon, authenticated;
+alter default privileges in schema rrhh revoke all on sequences from anon, authenticated;
