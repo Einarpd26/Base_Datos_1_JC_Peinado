@@ -55,6 +55,7 @@ Table areas {
 
   indexes {
     (departamento_id, nombre) [unique]
+    (id, departamento_id) [unique, note: 'Destino de la FK compuesta de asignaciones_laborales: ata el área a su departamento']
   }
 
   Note: 'Nivel 3 opcional de la jerarquía. Algunos departamentos no tienen áreas intermedias.'
@@ -178,7 +179,7 @@ Table asignaciones_laborales {
   cargo_id bigint [not null, ref: > cargos.id, note: 'Cargo funcional que desempeña']
   sucursal_id bigint [not null, ref: > sucursales.id, note: 'Sede o centro físico de trabajo asignado']
   departamento_id bigint [not null, ref: > departamentos.id, note: 'Obligatorio: departamento de pertenencia según ADR-001']
-  area_id bigint [null, ref: > areas.id, note: 'Opcional: nulo cuando depende directo de jefatura departamental']
+  area_id bigint [null, note: 'Opcional: nulo cuando depende directo de jefatura departamental. FK compuesta (area_id, departamento_id) → areas(id, departamento_id)']
   tipo_relacion text [not null, default: 'dependiente', note: 'dependiente, freelance, contrato_servicio, pasantia']
   tipo_jornada text [not null, default: 'tiempo_completo', note: 'Carga horaria: tiempo_completo (40-48h/sem), medio_tiempo (20-24h/sem), por_horas']
   modalidad_trabajo text [not null, default: 'presencial', note: 'Presencialidad: presencial, remoto, hibrido']
@@ -212,10 +213,15 @@ Table asignaciones_laborales {
   Note: '''
     Entidad histórica central según ADR-001 y ADR-002:
     - Registra ascensos, traslados departamentales y cambios de sede física.
-    - La consistencia entre area_id y departamento_id se valida mediante trigger de integridad.
+    - La consistencia entre area_id y departamento_id la garantiza la FK compuesta
+      (area_id, departamento_id) → areas(id, departamento_id): sin trigger, y también impide
+      mover un área de departamento mientras haya asignaciones que la usen.
+    - Un trigger valida que las compensaciones no anuladas queden dentro de la vigencia de la asignación.
     - El historial salarial se desacopla a la entidad compensaciones.
   '''
 }
+
+Ref: asignaciones_laborales.(area_id, departamento_id) > areas.(id, departamento_id)
 
 // ------------------------------------------------------------
 // 5. PAQUETE DE COMPENSACIONES (Historial Económico)
@@ -258,6 +264,10 @@ Table compensaciones {
       índice único parcial en SQL): UNIQUE(asignacion_laboral_id) WHERE fecha_fin IS NULL
       AND anulado_en IS NULL.
     - Restricción de negocio adicional (CHECK en SQL): (anulado_en IS NULL) = (anulado_por IS NULL).
+    - Triggers en SQL: la compensación no anulada queda dentro de la vigencia de su asignación
+      (inicio >= fecha_inicio; si la asignación terminó, la compensación termina a más tardar ese día),
+      y el historial es inmutable: solo se pueden cambiar fecha_fin, motivo_cambio y la anulación.
+      Para corregir un sueldo se anula la fila y se registra otra.
   '''
 }
 

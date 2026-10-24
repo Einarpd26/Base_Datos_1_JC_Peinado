@@ -38,7 +38,9 @@ create table rrhh.areas (
   descripcion     text,
   activo          boolean not null default true,
   created_at      timestamptz not null default now(),
-  constraint areas_departamento_nombre_key unique (departamento_id, nombre)
+  constraint areas_departamento_nombre_key unique (departamento_id, nombre),
+  -- destino de la FK compuesta de asignaciones_laborales: ata el área a su departamento
+  constraint areas_id_departamento_key unique (id, departamento_id)
 );
 
 create table rrhh.sucursales (
@@ -150,9 +152,8 @@ create table rrhh.asignaciones_laborales (
     references rrhh.sucursales (id) on delete restrict,
   departamento_id   bigint not null
     references rrhh.departamentos (id) on delete restrict,
-  area_id           bigint
-    references rrhh.areas (id) on delete set null,
-  tipo_relacion     text not null default 'dependiente'
+  area_id           bigint,
+  tipo_relacion    text not null default 'dependiente'
     check (tipo_relacion in ('dependiente', 'freelance', 'contrato_servicio', 'pasantia')),
   tipo_jornada      text not null default 'tiempo_completo'
     check (tipo_jornada in ('tiempo_completo', 'medio_tiempo', 'por_horas')),
@@ -169,6 +170,11 @@ create table rrhh.asignaciones_laborales (
     check (estado in ('activo', 'inactivo')),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
+  -- area_id debe pertenecer a departamento_id (ADR-001). Con area_id nulo la FK no se evalúa (MATCH SIMPLE).
+  -- Cubre también el otro lado: mover un área de departamento falla mientras haya asignaciones que la usen.
+  constraint asignaciones_area_departamento_fk
+    foreign key (area_id, departamento_id) references rrhh.areas (id, departamento_id)
+    on delete set null (area_id),
   constraint asignaciones_fechas_chk check (fecha_fin is null or fecha_fin >= fecha_inicio),
   -- el motivo de fin solo tiene sentido si la asignación tiene fecha de fin
   constraint asignaciones_motivo_fin_chk check (motivo_fin is null or fecha_fin is not null),
@@ -238,38 +244,31 @@ create trigger asignaciones_set_updated_at
   before update on rrhh.asignaciones_laborales
   for each row execute function rrhh.set_updated_at();
 
--- area_id debe pertenecer a departamento_id (ADR-001)
-create function rrhh.check_asignacion_area_departamento() returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  if new.area_id is not null and not exists (
-    select 1 from rrhh.areas a
-    where a.id = new.area_id and a.departamento_id = new.departamento_id
-  ) then
-    raise exception 'El area % no pertenece al departamento %', new.area_id, new.departamento_id
-      using errcode = 'check_violation';
-  end if;
-  return new;
-end;
-$$;
-
-create trigger asignaciones_area_departamento_chk
-  before insert or update of area_id, departamento_id on rrhh.asignaciones_laborales
-  for each row execute function rrhh.check_asignacion_area_departamento();
-
--- compensaciones.fecha_inicio >= asignaciones_laborales.fecha_inicio (ADR-002 §5.2)
+-- La compensación (no anulada) queda dentro de la vigencia de su asignación (ADR-002 §5.2):
+-- inicia en o después de fecha_inicio y, si la asignación terminó, termina en o antes de su fecha_fin.
+-- Se valida desde los dos lados: al tocar la compensación y al mover las fechas de la asignación.
 create function rrhh.check_compensacion_vigencia() returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_inicio date;
+  v_fin    date;
 begin
-  if exists (
-    select 1 from rrhh.asignaciones_laborales al
-    where al.id = new.asignacion_laboral_id and al.fecha_inicio > new.fecha_inicio
-  ) then
+  if new.anulado_en is not null then
+    return new;
+  end if;
+  select al.fecha_inicio, al.fecha_fin into v_inicio, v_fin
+  from rrhh.asignaciones_laborales al
+  where al.id = new.asignacion_laboral_id;
+
+  if new.fecha_inicio < v_inicio then
     raise exception 'La compensacion no puede iniciar antes de la asignacion laboral %', new.asignacion_laboral_id
+      using errcode = 'check_violation';
+  end if;
+  if v_fin is not null
+     and (new.fecha_inicio > v_fin or new.fecha_fin is null or new.fecha_fin > v_fin) then
+    raise exception 'La compensacion debe terminar a mas tardar al cierre (%) de la asignacion laboral %', v_fin, new.asignacion_laboral_id
       using errcode = 'check_violation';
   end if;
   return new;
@@ -277,8 +276,53 @@ end;
 $$;
 
 create trigger compensaciones_vigencia_chk
-  before insert or update of asignacion_laboral_id, fecha_inicio on rrhh.compensaciones
+  before insert or update of asignacion_laboral_id, fecha_inicio, fecha_fin, anulado_en on rrhh.compensaciones
   for each row execute function rrhh.check_compensacion_vigencia();
+
+create function rrhh.check_asignacion_compensaciones() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from rrhh.compensaciones c
+    where c.asignacion_laboral_id = new.id
+      and c.anulado_en is null
+      and (c.fecha_inicio < new.fecha_inicio
+           or (new.fecha_fin is not null
+               and (c.fecha_inicio > new.fecha_fin or c.fecha_fin is null or c.fecha_fin > new.fecha_fin)))
+  ) then
+    raise exception 'Las fechas de la asignacion laboral % dejan compensaciones fuera de su vigencia (cierre primero la compensacion)', new.id
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger asignaciones_compensaciones_chk
+  before update of fecha_inicio, fecha_fin on rrhh.asignaciones_laborales
+  for each row execute function rrhh.check_asignacion_compensaciones();
+
+-- El historial salarial no se reescribe: solo se cierra (fecha_fin), se explica (motivo_cambio) o se anula.
+-- Para corregir un sueldo se anula la fila y se registra otra.
+create function rrhh.protect_compensacion_historial() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (new.id, new.asignacion_laboral_id, new.sueldo_base, new.moneda, new.tipo_pago, new.fecha_inicio, new.created_at)
+     is distinct from
+     (old.id, old.asignacion_laboral_id, old.sueldo_base, old.moneda, old.tipo_pago, old.fecha_inicio, old.created_at) then
+    raise exception 'La compensacion % es historial: solo se pueden cambiar fecha_fin, motivo_cambio y la anulacion', old.id
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger compensaciones_historial_inmutable
+  before update on rrhh.compensaciones
+  for each row execute function rrhh.protect_compensacion_historial();
 
 -- ------------------------------------------------------------
 -- 7. Diccionario de datos (solo columnas cuyo significado no es obvio)
@@ -298,7 +342,7 @@ comment on column rrhh.personas_documentos.storage_path is
 comment on column rrhh.asignaciones_laborales.departamento_id is
   'Obligatorio aunque haya área: desnormalización intencional (ADR-001) que evita joins con coalescencia en consultas por departamento.';
 comment on column rrhh.asignaciones_laborales.area_id is
-  'Opcional. Si existe debe pertenecer a departamento_id (lo valida el trigger asignaciones_area_departamento_chk).';
+  'Opcional. Si existe debe pertenecer a departamento_id (lo valida la FK compuesta asignaciones_area_departamento_fk).';
 comment on column rrhh.asignaciones_laborales.fecha_fin is
   'Nula mientras la asignación está vigente. Es el dato confiable de vigencia: estado no se recalcula solo.';
 comment on column rrhh.asignaciones_laborales.motivo_fin is

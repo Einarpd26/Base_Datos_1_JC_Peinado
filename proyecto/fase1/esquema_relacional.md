@@ -142,7 +142,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`cargo_id {FK → CARGOS.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`sucursal_id {FK → SUCURSALES.id},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`departamento_id {FK → DEPARTAMENTOS.id},`  
-   &nbsp;&nbsp;&nbsp;&nbsp;`area_id [NULL] {FK → AREAS.id},`  
+   &nbsp;&nbsp;&nbsp;&nbsp;`area_id [NULL] {FK compuesta (area_id, departamento_id) → AREAS(id, departamento_id)},`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_relacion,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`tipo_jornada,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`modalidad_trabajo,`  
@@ -155,7 +155,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
    &nbsp;&nbsp;&nbsp;&nbsp;`created_at,`  
    &nbsp;&nbsp;&nbsp;&nbsp;`updated_at`  
    `)`  
-   *Restricciones:* `UNIQUE(persona_id, tipo_relacion) WHERE fecha_fin IS NULL` (índice único parcial: una asignación vigente por persona y tipo de relación) `CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)` y `CHECK (motivo_fin IS NULL OR fecha_fin IS NOT NULL)`. `motivo_fin` es un dominio cerrado (renuncia, despido, fin_contrato, jubilacion, mutuo_acuerdo, abandono, otro). `nota_fin` solo existe con `motivo_fin`, es obligatoria si el motivo es `otro` y no admite vacíos ni espacios en los bordes.
+   *Restricciones:* `UNIQUE(persona_id, tipo_relacion) WHERE fecha_fin IS NULL` (índice único parcial: una asignación vigente por persona y tipo de relación) `CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)` y `CHECK (motivo_fin IS NULL OR fecha_fin IS NOT NULL)`. `motivo_fin` es un dominio cerrado (renuncia, despido, fin_contrato, jubilacion, mutuo_acuerdo, abandono, otro). `nota_fin` solo existe con `motivo_fin`, es obligatoria si el motivo es `otro` y no admite vacíos ni espacios en los bordes. La FK compuesta `(area_id, departamento_id)` garantiza que el área pertenezca al departamento (con `area_id` nulo no se evalúa) y que no se pueda mover un área de departamento mientras una asignación la use. Un trigger impide que las fechas de la asignación dejen fuera de su vigencia a compensaciones no anuladas.
 
 10. **COMPENSACIONES**  
     `COMPENSACIONES(`  
@@ -171,7 +171,7 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
     &nbsp;&nbsp;&nbsp;&nbsp;`anulado_por [NULL] (uuid, referencia lógica sin FK física),`  
     &nbsp;&nbsp;&nbsp;&nbsp;`created_at`  
     `)`  
-    *Restricciones:* `UNIQUE(asignacion_laboral_id) WHERE fecha_fin IS NULL AND anulado_en IS NULL` (índice único parcial) y `CHECK ((anulado_en IS NULL) = (anulado_por IS NULL))` (ADR-002 §3.H, §5).
+    *Restricciones:* `UNIQUE(asignacion_laboral_id) WHERE fecha_fin IS NULL AND anulado_en IS NULL` (índice único parcial) y `CHECK ((anulado_en IS NULL) = (anulado_por IS NULL))` (ADR-002 §3.H, §5). Una compensación no anulada queda dentro de la vigencia de su asignación (trigger). El historial es inmutable: solo se pueden cambiar `fecha_fin`, `motivo_cambio` y la anulación; corregir un sueldo implica anular la fila y registrar otra.
 
 ---
 
@@ -185,5 +185,5 @@ NOMBRE_TABLA(clave_primaria {PK}, atributo_simple, clave_foranea {FK → TABLA_D
 * `ASIGNACIONES_LABORALES.cargo_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar un cargo que ya fue ejercido por alguien).
 * `ASIGNACIONES_LABORALES.sucursal_id` $\rightarrow$ `ON DELETE RESTRICT` (integridad histórica: no se puede borrar una sede física asignada a contratos).
 * `ASIGNACIONES_LABORALES.departamento_id` $\rightarrow$ `ON DELETE RESTRICT`.
-* `ASIGNACIONES_LABORALES.area_id` $\rightarrow$ `ON DELETE SET NULL`.
+* `ASIGNACIONES_LABORALES.(area_id, departamento_id)` $\rightarrow$ `ON DELETE SET NULL (area_id)` (solo anula el área; el departamento se conserva).
 * `COMPENSACIONES.asignacion_laboral_id` $\rightarrow$ `ON DELETE RESTRICT`.
