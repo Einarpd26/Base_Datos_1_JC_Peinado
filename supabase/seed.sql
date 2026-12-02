@@ -260,3 +260,141 @@ select al.id, 30000, 'mixto', '2023-05-02', 'Carga errónea: monto con un cero d
 from rrhh.asignaciones_laborales al
 join rrhh.personas p on p.id = al.persona_id
 where p.nro_documento = '7012345' and al.tipo_relacion = 'dependiente';
+
+
+-- ------------------------------------------------------------
+-- 6. Roles RBAC y Cuentas Web de Prueba (Supabase Auth + public.roles)
+--    Contraseña estándar de desarrollo para todas las cuentas: Password123!
+-- ------------------------------------------------------------
+insert into public.roles (codigo, nombre, descripcion, permisos) values
+  (
+    'GERENCIA_GENERAL',
+    'Gerencia General',
+    'Acceso total a estructura organizacional, personal, asignaciones, compensaciones, usuarios y bitácora.',
+    array[
+      'personas:ver',
+      'personas:gestionar',
+      'asignaciones:gestionar',
+      'compensaciones:gestionar',
+      'compensaciones:anular',
+      'catalogos:gestionar',
+      'reportes:ver',
+      'usuarios:gestionar',
+      'bitacora:consultar'
+    ]
+  ),
+  (
+    'JEFE_RRHH',
+    'Jefe de RRHH',
+    'Gestión integral del módulo RRHH, altas/bajas, salarios, usuarios y auditoría.',
+    array[
+      'personas:ver',
+      'personas:gestionar',
+      'asignaciones:gestionar',
+      'compensaciones:gestionar',
+      'compensaciones:anular',
+      'catalogos:gestionar',
+      'reportes:ver',
+      'usuarios:gestionar',
+      'bitacora:consultar'
+    ]
+  ),
+  (
+    'ASISTENTE_RRHH',
+    'Asistente de RRHH',
+    'Registro de personas, asignaciones laborales, catálogos y consulta de reportes.',
+    array[
+      'personas:ver',
+      'personas:gestionar',
+      'asignaciones:gestionar',
+      'catalogos:gestionar',
+      'reportes:ver'
+    ]
+  ),
+  (
+    'COLABORADOR',
+    'Colaborador',
+    'Consulta de directorio y reportes generales de RRHH sin permisos de escritura.',
+    array[
+      'personas:ver',
+      'reportes:ver'
+    ]
+  )
+on conflict (codigo) do update set
+  nombre = excluded.nombre,
+  descripcion = excluded.descripcion,
+  permisos = excluded.permisos;
+
+do $$
+declare
+  pwd_hash text := extensions.crypt('Password123!', extensions.gen_salt('bf'));
+
+  u_gerencia    uuid := '10000000-0000-0000-0000-000000000001';
+  u_jefe_rrhh   uuid := '10000000-0000-0000-0000-000000000002';
+  u_asistente   uuid := '10000000-0000-0000-0000-000000000003';
+  u_colaborador uuid := '10000000-0000-0000-0000-000000000004';
+begin
+  -- Las columnas token/change de auth.users deben ser '' y nunca NULL (GoTrue las escanea como string no-nulo).
+  insert into auth.users (
+    id, instance_id, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, aud, role, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change,
+    email_change_token_current, phone_change_token, phone_change, reauthentication_token
+  )
+  values
+    (u_gerencia,    '00000000-0000-0000-0000-000000000000', 'gerencia@carameloswatts.com',    pwd_hash, now(), '{"provider":"email","providers":["email"]}', '{"email_verified":true}', 'authenticated', 'authenticated', now(), now(), '', '', '', '', '', '', '', ''),
+    (u_jefe_rrhh,   '00000000-0000-0000-0000-000000000000', 'rrhh@carameloswatts.com',        pwd_hash, now(), '{"provider":"email","providers":["email"]}', '{"email_verified":true}', 'authenticated', 'authenticated', now(), now(), '', '', '', '', '', '', '', ''),
+    (u_asistente,   '00000000-0000-0000-0000-000000000000', 'asistente@carameloswatts.com',   pwd_hash, now(), '{"provider":"email","providers":["email"]}', '{"email_verified":true}', 'authenticated', 'authenticated', now(), now(), '', '', '', '', '', '', '', ''),
+    (u_colaborador, '00000000-0000-0000-0000-000000000000', 'colaborador@carameloswatts.com', pwd_hash, now(), '{"provider":"email","providers":["email"]}', '{"email_verified":true}', 'authenticated', 'authenticated', now(), now(), '', '', '', '', '', '', '', '')
+  on conflict (id) do update set
+    encrypted_password = excluded.encrypted_password,
+    email_confirmed_at = excluded.email_confirmed_at;
+
+  insert into auth.identities (
+    id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
+  )
+  values
+    (gen_random_uuid(), u_gerencia,    jsonb_build_object('sub', u_gerencia::text,    'email', 'gerencia@carameloswatts.com'),    'email', u_gerencia::text,    now(), now(), now()),
+    (gen_random_uuid(), u_jefe_rrhh,   jsonb_build_object('sub', u_jefe_rrhh::text,   'email', 'rrhh@carameloswatts.com'),        'email', u_jefe_rrhh::text,   now(), now(), now()),
+    (gen_random_uuid(), u_asistente,   jsonb_build_object('sub', u_asistente::text,   'email', 'asistente@carameloswatts.com'),   'email', u_asistente::text,   now(), now(), now()),
+    (gen_random_uuid(), u_colaborador, jsonb_build_object('sub', u_colaborador::text, 'email', 'colaborador@carameloswatts.com'), 'email', u_colaborador::text, now(), now(), now())
+  on conflict (provider_id, provider) do nothing;
+
+  -- Vincular usuario_id y alinear email_personal en rrhh.personas
+  update rrhh.personas set usuario_id = u_gerencia,    email_personal = 'gerencia@carameloswatts.com'    where nro_documento = '4521873';
+  update rrhh.personas set usuario_id = u_jefe_rrhh,   email_personal = 'rrhh@carameloswatts.com'        where nro_documento = '5123456';
+  update rrhh.personas set usuario_id = u_asistente,   email_personal = 'asistente@carameloswatts.com'   where nro_documento = '7345678';
+  update rrhh.personas set usuario_id = u_colaborador, email_personal = 'colaborador@carameloswatts.com' where nro_documento = '8123456';
+
+  -- Asignar roles en public.usuario_roles
+  insert into public.usuario_roles (persona_id, rol_id, alcance_tipo, sucursal_id)
+  select p.id, r.id, 'GLOBAL', null
+  from rrhh.personas p
+  join public.roles r on r.codigo = 'GERENCIA_GENERAL'
+  where p.nro_documento = '4521873'
+  on conflict do nothing;
+
+  insert into public.usuario_roles (persona_id, rol_id, alcance_tipo, sucursal_id)
+  select p.id, r.id, 'GLOBAL', null
+  from rrhh.personas p
+  join public.roles r on r.codigo = 'JEFE_RRHH'
+  where p.nro_documento = '5123456'
+  on conflict do nothing;
+
+  insert into public.usuario_roles (persona_id, rol_id, alcance_tipo, sucursal_id)
+  select p.id, r.id, 'GLOBAL', null
+  from rrhh.personas p
+  join public.roles r on r.codigo = 'ASISTENTE_RRHH'
+  where p.nro_documento = '7345678'
+  on conflict do nothing;
+
+  insert into public.usuario_roles (persona_id, rol_id, alcance_tipo, sucursal_id)
+  select p.id, r.id, 'SUCURSAL', s.id
+  from rrhh.personas p
+  cross join public.roles r
+  cross join rrhh.sucursales s
+  where p.nro_documento = '8123456'
+    and r.codigo = 'COLABORADOR'
+    and s.nombre = 'Oficina Central'
+  on conflict do nothing;
+end $$;
