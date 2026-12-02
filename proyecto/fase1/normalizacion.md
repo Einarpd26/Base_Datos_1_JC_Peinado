@@ -183,7 +183,7 @@ created_at, updated_at)`
 
 ### 4.8 `personas_documentos`
 
-`personas_documentos(id, persona_id, tipo, nombre_archivo, storage_path, url, created_at)`
+`personas_documentos(id, persona_id, tipo, nombre_archivo, storage_path, created_at)`
 
 - **1FN:** ✔ Atributos atómicos. La relación **1:N** separa correctamente el
   multivalor *"documentos de una persona"* en su propia tabla — precisamente para
