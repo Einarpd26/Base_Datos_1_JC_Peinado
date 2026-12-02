@@ -45,9 +45,51 @@ Diseño e implementación integral de la base de datos relacional para el depart
   * [Diagrama DBML](./proyecto/fase1/diagrama.dbml) y archivo [diagrama.dbdiagram](./proyecto/fase1/diagrama.dbdiagram) (renderizable en [dbdiagram.io](https://dbdiagram.io/))
   * [Esquema relacional formal](./proyecto/fase1/esquema_relacional.md)
   * [Verificación y justificación de normalización (3FN)](./proyecto/fase1/normalizacion.md)
-* **Fase 2 — Implementación Física y Consultas (en desarrollo):**
-  * [Script SQL (DDL, DML, Consultas y Vistas)](./proyecto/fase2/rrhh.sql)
+* **Fase 2 — Implementación Física, Consultas y Aplicación Web:**
+  * [Migración 0001 — Esquema inicial RRHH (3FN, constraints y triggers)](./supabase/migrations/20261020135934_rrhh_schema_inicial.sql)
+  * [Migración 0002 — Seguridad RBAC, bitácora y bloqueo escalonado](./supabase/migrations/20261120120000_seguridad_rbac_bitacora_bloqueo.sql)
+  * [Migración 0003 — Vistas SQL académicas y operativas](./supabase/migrations/20261120120100_rrhh_vistas_reportes.sql)
+  * [Datos semilla (30 personas, asignaciones, compensaciones y 4 cuentas RBAC)](./supabase/seed.sql)
+  * [Aplicación Web CRUD en Next.js 16 (`web/`)](./web/README.md)
+  * [Guía de arquitectura y defensa en vivo (INF-312)](./web/docs/guia-defensa-bd1.md)
+  * [Script SQL consolidado (DDL, DML, Consultas y Vistas)](./proyecto/fase2/rrhh.sql)
   * [Informe de consultas y resultados](./proyecto/fase2/informe_consultas.md)
+
+---
+
+## Arranque Rápido (Aplicación Web + Base de Datos Local)
+
+### Prerrequisitos
+* [Node.js](https://nodejs.org/) v20.x o superior.
+* [Docker](https://www.docker.com/) activo (para levantar PostgreSQL 17 y Supabase local; Supabase CLI `3.2.0` ya está incluido en `web/package.json`).
+
+### Pasos para levantar el sistema en local
+
+```bash
+# 1. Instalar dependencias de la aplicación web
+cd web
+npm install
+
+# 2. Iniciar Supabase local (puertos 5532x; aplica migraciones y seed.sql)
+npm run db:start
+
+# 3. Copiar plantilla de variables de entorno y rellenar con la salida de `npm run db:status`
+cp .env.local.example .env.local
+npm run db:status
+
+# 4. (Opcional) Regenerar tipos TypeScript desde PostgreSQL
+npm run db:types
+
+# 5. Iniciar servidor de desarrollo en http://127.0.0.1:3001
+npm run dev
+```
+
+* **Aplicación Web:** `http://127.0.0.1:3001`
+* **Supabase Studio:** `http://127.0.0.1:55323`
+* **Mailpit (correos OTP locales):** `http://127.0.0.1:55324`
+* **Credenciales demo** (contraseña común `Password123!`): `gerencia@carameloswatts.com`, `rrhh@carameloswatts.com`, `asistente@carameloswatts.com`, `colaborador@carameloswatts.com`.
+
+Para el detalle completo de scripts, variables, solución de problemas y guion de defensa, ver [`web/README.md`](./web/README.md) y [`web/docs/guia-defensa-bd1.md`](./web/docs/guia-defensa-bd1.md).
 
 ---
 
