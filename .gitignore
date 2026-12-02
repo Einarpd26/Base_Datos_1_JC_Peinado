@@ -2,6 +2,7 @@
 /inf312-base-de-datos/
 /scripts
 # Local environment and editor files
+.vscode/
 .DS_Store
 *.swp
 *.swo
@@ -11,4 +12,10 @@
 .env
 .env.*
 !.env.example
+!.env.local.example
+
+# Next.js web app build artifacts
+node_modules/
+.next/
+*.tsbuildinfo
 
