@@ -20,6 +20,8 @@ Repositorio académico de prácticas, apuntes y proyecto final para la materia *
 │   ├── adr/                  # Registros de Decisiones de Arquitectura (ADRs)
 │   ├── fase1/                # Modelo DBML, esquema relacional formal y normalización
 │   └── fase2/                # Scripts DDL/DML, consultas SQL e informes
+├── supabase/                 # Migraciones SQL (esquema rrhh, seguridad RBAC, vistas) y seed.sql
+├── web/                      # Aplicación Next.js 16 (CRUD RRHH + Auth/RBAC + Reportes SQL)
 ├── scripts/                  # Automatización de volcados y sincronización de base de datos
 └── inf312-base-de-datos/     # Material oficial del docente (submódulo/remoto independiente)
 ```
