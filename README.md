@@ -5,6 +5,8 @@ Repositorio académico de prácticas, apuntes y proyecto final para la materia *
 * **Docente:** Ing. Msc. Juan Carlos Peinado Pereira  
 * **Estudiante:** Einar Padilla Delgadillo  
 * **Carrera:** Ingeniería Informática / Sistemas — UAGRM  
+* **Repositorio GitHub:** [https://github.com/Einarpd26/Base_Datos_1_JC_Peinado](https://github.com/Einarpd26/Base_Datos_1_JC_Peinado)  
+* **Aplicación Web Desplegada:** [https://base-datos-1-jc-peinado.vercel.app/login](https://base-datos-1-jc-peinado.vercel.app/login)  
 
 ---
 
